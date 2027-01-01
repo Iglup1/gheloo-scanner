@@ -176,6 +176,8 @@ export function freshSession(line, tag) {
 // Faults of the proxy itself, found before Leet is contacted. NOT in here, on purpose: a wrong login (407), and
 // anything Leet or its robot check answers. Those are not something to dodge with a new IP.
 export const proxyFault = (m) => /^proxy(: | antwoordt| niet bereikbaar| verbrak| weigert \(| gaf| te traag| zit in|-IP .* al in gebruik)/.test(m);
+// Login errors a person in the window can solve (robot check, captcha); not a wrong password or PIN
+export const byHand = (m) => /HTTP 403|robotcontrole|captcha|Timeout|leek te lukken/i.test(m) && !/pincode|PIN /i.test(m);
 const PROXY_TRIES = 4; // the line itself twice (a home line can miss one), then two new sessions
 function launchBrave(username, port, extPaths, relayPort) {
   const exe = L.findBraveExecutable();
@@ -618,6 +620,44 @@ export class FarmClient {
     throw new Error('wacht op jou: vink "Ik ben geen robot" aan in het Brave-venster');
   }
 
+  // Who is logged in on the open page, or null. Behind the robot check the saved token says enough:
+  // waitInHotel still compares the name.
+  async loggedIn() {
+    if (!this.page || !/^https:\/\/www\.leet\.city\//.test(this.page.url())) return null;
+    const st = await Promise.race([L.loginState(this.page), sleep(8000).then(() => ({}))]);
+    if (st.name) return st.name;
+    return st.check && await this.look(() => !!localStorage.getItem('browser_token'), null, 4000) ? this.acc.username : null;
+  }
+
+  // The automatic login was refused: a person logs in, in this account's own window (own IP and profile).
+  // Name and password are filled in already. We let go of the browser meanwhile and see it at the address:
+  // Leet leaves the login page after a login.
+  async personLogin(at, ms = 6 * 60000) {
+    if (await this.look(() => !!document.querySelector('input#password'), null, 4000)) {
+      await this.page.fill('input#username', this.acc.username, { timeout: 4000 }).catch(() => {});
+      await this.page.fill('input#password', this.acc.password || '', { timeout: 4000 }).catch(() => {});
+    }
+    await this.page.bringToFront().catch(() => {});
+    log('warn', this.acc.username + ': log zelf in, in het Brave-venster van dit account — daarna gaat hij vanzelf verder');
+    this.set('vink aan!', 'Log zelf in, in het Brave-venster van dit account (naam en wachtwoord staan er al) — daarna gaat hij vanzelf verder');
+    const letGo = async () => { if (this.browser) await this.browser.close().catch(() => {}); this.browser = null; this.page = null; };
+    await letGo();
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(1500)) {
+      this.notStopped(at);
+      let urls = null;
+      try { urls = (await (await fetch('http://127.0.0.1:' + this.port + '/json/list', { signal: AbortSignal.timeout(3000) })).json()).filter((x) => x.type === 'page').map((x) => x.url); } catch (e) { /* busy or closed */ }
+      if (!urls) { if (!(await portOpen(this.port))) throw new Error('venster gesloten tijdens het inloggen'); continue; }
+      if (!urls.some((u) => /^https:\/\/www\.leet\.city\/(?!$|[?#]|login|register|registreer|leeg)/.test(u))) continue;
+      await sleep(1000); // let the page store the login
+      await this.connect(...this.connArgs);
+      const name = await this.loggedIn();
+      if (name) { log('info', this.acc.username + ': ingelogd door jou — verder'); return name; }
+      await letGo();
+      await sleep(8000);
+    }
+    throw new Error('wacht op jou: log in, in het Brave-venster van dit account');
+  }
+
   // In-hotel state, read from the Gheloo extension's globals (MAIN world).
   async hotelState() {
     if (!this.page || this.page.isClosed()) return null;
@@ -665,11 +705,17 @@ export class FarmClient {
 
   async waitInHotel(ms) {
     const at = this.stops;
+    let away = 0;
     for (const end = Date.now() + ms; Date.now() < end; await sleep(this.relay ? 500 : 1000)) {
       this.notStopped(at);
       if (this.relay) await this.showLoading();
       const s = await this.hotelState();
-      if (s && s.ws && s.self && s.arb) return s;
+      if (s && s.ws && s.self && s.arb) {
+        if (s.self.toLowerCase() !== String(this.acc.username).toLowerCase()) throw new Error('dit profiel is ingelogd als ' + s.self + ', niet als ' + this.acc.username);
+        return s;
+      }
+      // Sent away from the hotel = the login is gone; waiting any longer is useless
+      if (s && s.url !== '/hotel' && !s.ws) { if (++away * (this.relay ? 500 : 1000) >= 8000) throw new Error('niet ingelogd — Leet stuurt het hotel terug naar ' + s.url); } else away = 0;
     }
     const s = await this.hotelState();
     if (s && !s.arb) throw new Error('Gheloo-extensie niet actief in dit profiel (AFK Room Builder ontbreekt) — klopt de extensie-map?');
@@ -729,13 +775,25 @@ export class FarmClient {
       return L.ensureLoggedIn(page, { username: this.acc.username, password: this.acc.password, pin: this.acc.pin });
     };
     const who = await login().catch(async (e) => {
-      // Refused by the check in front of the site: show it, and log in again once somebody ticked it
-      if (!/HTTP 403|Timeout/.test(e.message)) throw e;
-      await page.goto(HOTEL_URL, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch(() => {});
-      if (!(await this.humanCheck(12000))) throw e;
+      // Refused by the check in front of the site: stay on the login page (never the hotel without a login, user
+      // 2027-01-01), let a person do the check or the whole login there, and go on from that
+      if (!byHand(e.message)) throw e;
+      this.notStopped(at);
+      log('info', this.acc.username + ': automatisch inloggen lukt niet (' + e.message.split('\n')[0] + ')');
+      await this.page.goto(L.LEET + '/', { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => {});
       page = this.page;
-      return login();
+      const now = await this.loggedIn(); // it did work after all
+      if (now) return now;
+      if (await this.humanCheck(5000)) {
+        page = this.page;
+        try { return await login(); } catch (e2) { if (!byHand(e2.message)) throw e2; }
+      }
+      const name = await this.personLogin(at);
+      page = this.page;
+      return name;
     });
+    page = this.page;
+    if (!who) throw new Error('niet ingelogd — hotel niet geopend');
     if (who && who.toLowerCase() !== String(this.acc.username).toLowerCase()) {
       throw new Error('dit profiel is ingelogd als ' + who + ', niet als ' + this.acc.username);
     }

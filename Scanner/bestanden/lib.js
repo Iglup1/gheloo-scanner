@@ -630,6 +630,8 @@ export async function ensureLoggedIn(page, creds) {
   const answers = [];
   const onResp = async (r) => {
     if (!r.url().includes('/api/auth/login')) return;
+    // Logged in: the page moves on at once and its text can no longer be read (that waited 90 s for nothing)
+    if (r.status() === 200) { answers.push({ status: 200, body: '' }); return; }
     let body = ''; try { body = await r.text(); } catch (e) {}
     answers.push({ status: r.status(), body });
   };
