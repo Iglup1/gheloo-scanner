@@ -586,6 +586,32 @@ export class FarmClient {
     return this.look((p) => (window.__ltd ? window.__ltd.set(p) : null), patch);
   }
 
+  async ltdAanbod() { return this.page && !this.page.isClosed() ? this.look(() => (window.__ltd && window.__ltd.aanbod ? window.__ltd.aanbod() : null)) : null; }
+  async ltdDoe(what, on) {
+    if (!this.page || this.page.isClosed()) return 'venster is niet open';
+    const r = await this.look(([w, o]) => (window.__ltd && window.__ltd.doe ? window.__ltd.doe(w, o) : 'oude Gheloo in dit venster: Stop en Start dit account'), [what, on]);
+    return r === null ? 'venster antwoordt niet' : r;
+  }
+
+  // false = the window is really gone. A lost line to a window that is still there is picked up again.
+  async alive() {
+    if (this.browser && this.browser.isConnected() && this.page && !this.page.isClosed()) return true;
+    if (!(await portOpen(this.port)) || !(await ownPorts(this.acc.username)).includes(this.port)) return false;
+    try { await this.connect(...this.connArgs); return true; } catch (e) { return false; }
+  }
+  // Puts this account's window in front, also when it was minimised or behind others
+  async show() {
+    if (!(await this.alive())) throw new Error('het venster van ' + this.acc.username + ' is niet open');
+    const cdp = await this.page.context().newCDPSession(this.page);
+    try {
+      const { windowId } = await cdp.send('Browser.getWindowForTarget');
+      await cdp.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'minimized' } });
+      await cdp.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } });
+      await cdp.send('Browser.setWindowBounds', { windowId, bounds: { left: 60, top: 60, width: 900, height: 700 } });
+    } finally { await cdp.detach().catch(() => {}); }
+    await this.page.bringToFront().catch(() => {});
+  }
+
   // A message of the scout for this account's sniper. null = not listening
   async sein(m) {
     if (!this.page || this.page.isClosed()) return null;
@@ -931,8 +957,9 @@ export class FarmClient {
       return 'herstart';
     }
     if (rotate) return 'ok';
-    if (this.acc.roomId && String(s.room) !== String(this.acc.roomId)) {
-      log('info', this.acc.username + ': niet in de AFK kamer (in ' + (s.room || 'geen kamer') + ') — terug naar ' + this.acc.roomId);
+    // No room id = build one, also when the id was emptied while it runs
+    if (!this.acc.roomId || String(s.room) !== String(this.acc.roomId)) {
+      log('info', this.acc.username + ': niet in de AFK kamer (in ' + (s.room || 'geen kamer') + ') — ' + (this.acc.roomId ? 'terug naar ' + this.acc.roomId : 'nieuwe AFK kamer bouwen'));
       await this.goToRoom({ rightsId, onRoom });
       this.set('afk', 'in kamer ' + this.acc.roomId);
       return 'terug in kamer';

@@ -135,6 +135,9 @@ code{font:11px ui-monospace,Consolas,monospace;background:var(--raise);border:1p
 .gate .plist{display:flex;flex-wrap:wrap;gap:6px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--bad);color:#0A0B10;font-weight:700;padding:7px 12px;border-radius:8px;display:none;max-width:90vw;font-size:11px}
 #toast.ok{background:var(--ok)}
+#ltdGate [hidden]{display:none!important}
+#ltdGate textarea.in{background:var(--raise);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px}
+#ltdGate select.in{border:1px solid var(--line);border-radius:8px;font:12px system-ui;padding:6px}
 </style>
 </head>
 <body>
@@ -490,7 +493,9 @@ code{font:11px ui-monospace,Consolas,monospace;background:var(--raise);border:1p
     <span class="eyebrow">LTD Sniper</span>
     <h2 id="ltdTitle">Account</h2>
     <div class="f"><div>Meedoen<small>Snipet mee als de sniper voor alle accounts aan staat</small></div><label class="sw"><input type="checkbox" id="ltdEnabled"><span></span></label></div>
-    <label class="stack" style="color:var(--dim);font-size:10px">Prioriteiten — één per regel: nummer + trefwoorden (lager nummer eerst, zelfde nummer tegelijk)
+    <div class="f"><div>Wat kopen<small>Op trefwoord, of alleen LTD's die je zelf aanklikt</small></div><select class="in" id="ltdMode" style="width:150px;background:var(--raise);color:var(--text)"><option value="">Op soort</option><option value="1">Alleen gekozen LTD's</option></select></div>
+    <div id="ltdPickBox" hidden><div id="ltdPicks"></div><div class="row"><button class="btn sm" id="ltdOffers">LTD's ophalen</button></div><div id="ltdOfferList" style="max-height:170px;overflow:auto"></div></div>
+    <label class="stack" id="ltdPrioBox" style="color:var(--dim);font-size:10px">Prioriteiten — één per regel: nummer + trefwoorden (lager nummer eerst, zelfde nummer tegelijk)
       <textarea class="in" id="ltdPrios" placeholder="1 draak&#10;2 ijsmachine&#10;2 panda, pinguïn"></textarea></label>
     <div class="f"><div>Rest ook kopen<small>Nieuwe LTD's waar geen trefwoord bij past, als laatste</small></div><label class="sw"><input type="checkbox" id="ltdRest"><span></span></label></div>
     <div class="f"><div>Eerst 1 van elk<small>Eerst van elk item één (tegelijk), dan de prioriteiten</small></div><label class="sw"><input type="checkbox" id="ltdSet"><span></span></label></div>
@@ -499,6 +504,7 @@ code{font:11px ui-monospace,Consolas,monospace;background:var(--raise);border:1p
     <div class="f"><div>Voorkoop om<small>Elke dag vanaf dit uur al kopen vóór de melding. Leeg = uit</small></div><input class="in" type="time" id="ltdPreAt" style="width:90px"></div>
     <div class="f"><div>Voorkoop duurt<small>Minuten (1 tot 120)</small></div><input class="in num" type="number" min="1" max="120" id="ltdPreMin"></div>
     <div class="f"><div>Alleen verkennen<small>Zoekt LTD's voor de andere accounts en koopt zelf niets</small></div><label class="sw"><input type="checkbox" id="ltdKijkt"><span></span></label></div>
+    <div class="row"><button class="btn sm" id="ltdPre">Nu voorkopen</button><button class="btn sm" id="ltdCheck">Nu checken</button><button class="btn sm" id="ltdSim" title="Doet alsof alle LTD's volle voorraad hebben, koopt niets">Simuleer drop</button></div>
     <div class="ltdlog" id="ltdLog"></div>
     <div class="row"><button class="btn go" id="ltdSave">Opslaan</button><button class="btn" id="ltdCopy" title="Deze instellingen (zonder Meedoen en Alleen verkennen) naar alle accounts">Naar alle accounts</button><button class="btn" id="ltdCancel" style="margin-left:auto">Sluiten</button></div>
   </div>
@@ -704,6 +710,7 @@ function renderFarmStatuses() {
       + (c.enabled !== false ? ' <span style="flex:1"></span>'
         + (c.status === 'uit' || c.status === 'fout' ? '<button class="btn sm" data-fstart="' + esc(c.username) + '">Start</button>' : '')
         + (c.status !== 'uit' ? '<button class="btn sm" data-fstop="' + esc(c.username) + '">Stop</button>' : '')
+        + (c.status !== 'uit' && !/^venster/.test(c.status) ? '<button class="btn sm" data-fshow="' + esc(c.username) + '" title="Haalt het Brave-venster van dit account naar voren">Toon</button>' : '')
         + '<button class="btn sm" data-fvpn="' + esc(c.username) + '" title="Toont het Surfshark-venster van dit account">VPN</button>'
         + '<button class="btn sm" data-fltd="' + esc(c.username) + '" title="LTD Sniper-instellingen van dit account">LTD</button>' : '')
       + ltdBadge(c);
@@ -746,11 +753,12 @@ $('#farmList').addEventListener('click', async (e) => {
   if (rm) { const a = farmDraft[+rm.dataset.frm]; if (!a.username || confirm('Account ' + a.username + ' verwijderen uit de lijst?')) { farmDraft.splice(+rm.dataset.frm, 1); farmMarkDirty(); renderFarmList(); } return; }
   const st = e.target.closest('[data-fstart]'); if (st) return act('farm/start-one', { username: st.dataset.fstart }, st);
   const sp = e.target.closest('[data-fstop]'); if (sp) return act('farm/stop-one', { username: sp.dataset.fstop }, sp);
+  const sh = e.target.closest('[data-fshow]'); if (sh) return act('farm/show', { username: sh.dataset.fshow }, sh);
   const vp = e.target.closest('[data-fvpn]'); if (vp) return act('farm/vpn-setup', { username: vp.dataset.fvpn }, vp);
   const lt = e.target.closest('[data-fltd]'); if (lt) return openLtd(lt.dataset.fltd);
 });
 // LTD Sniper editor (one account)
-let ltdUser = null, ltdShown = {};
+let ltdUser = null, ltdShown = {}, ltdPicks = [], ltdOffers = [];
 function ltdAcc() { return ((S && S.config.farmAccounts) || []).find((a) => String(a.username).toLowerCase() === String(ltdUser).toLowerCase()); }
 function openLtd(username) {
   ltdUser = username;
@@ -762,18 +770,46 @@ function openLtd(username) {
   $('#ltdPrios').value = (l.priorities || []).map((p) => p.level + ' ' + p.kw).join('\n');
   // Not set in the scanner yet: show what the account's own sniper has now
   const c = ((S && S.farm.clients) || []).find((x) => x.username === a.username);
-  const x = Object.assign({ first: '', only: true, kijkt: false, preAt: '', preMin: 10 }, c && c.ltd && c.ltd.extra, l);
+  const x = Object.assign({ first: '', only: true, kijkt: false, pickMode: false, picks: [], preAt: '', preMin: 10 }, c && c.ltd && c.ltd.extra, l);
   $('#ltdCat').value = x.first + '|' + (x.first && x.only ? '1' : '');
   $('#ltdPreAt').value = x.preAt ? x.preAt.padStart(5, '0') : ''; $('#ltdPreMin').value = x.preMin; $('#ltdKijkt').checked = !!x.kijkt;
+  $('#ltdMode').value = x.pickMode ? '1' : ''; ltdPicks = (x.picks || []).slice(); ltdOffers = []; renderLtdPicks();
   ltdShown = ltdExtra();
   $('#ltdGate').classList.add('show'); renderLtdLog();
 }
 function ltdExtra() {
   const [first, only] = $('#ltdCat').value.split('|');
-  return { first, only: !first || !!only, kijkt: $('#ltdKijkt').checked, preAt: $('#ltdPreAt').value, preMin: Number($('#ltdPreMin').value) || 10 };
+  return { first, only: !first || !!only, kijkt: $('#ltdKijkt').checked, pickMode: !!$('#ltdMode').value, picks: ltdPicks.slice(), preAt: $('#ltdPreAt').value, preMin: Number($('#ltdPreMin').value) || 10 };
 }
+// The chosen LTDs, in buying order, and under it what the accounts see now
+function renderLtdPicks() {
+  const own = !!$('#ltdMode').value;
+  $('#ltdPickBox').hidden = !own; $('#ltdPrioBox').hidden = own;
+  $('#ltdPicks').innerHTML = ltdPicks.length ? ltdPicks.map((p, i) => '<div class="f"><div>' + (i + 1) + '. ' + esc(p.title) + '</div><button class="btn sm" data-unpick="' + i + '" title="Weg">&times;</button></div>').join('') : '<div class="hint">Nog niets gekozen: dan koopt hij niets.</div>';
+  $('#ltdOfferList').innerHTML = ltdOffers.map((o, i) => (ltdPicks.some((p) => p.k === o.k) ? '' : '<div class="f"><div>' + esc(o.title) + '<small>' + (o.vip ? 'VIP' : 'Standaard') + (o.stack ? ' · nog ' + o.left + ' van ' + o.stack : '') + '</small></div><button class="btn sm" data-pick="' + i + '">Kies</button></div>')).join('');
+}
+$('#ltdMode').onchange = renderLtdPicks;
+$('#ltdPickBox').onclick = (e) => {
+  const u = e.target.closest('[data-unpick]'), p = e.target.closest('[data-pick]');
+  if (u) ltdPicks.splice(+u.dataset.unpick, 1); else if (p) ltdPicks.push({ k: ltdOffers[+p.dataset.pick].k, title: ltdOffers[+p.dataset.pick].title }); else return;
+  renderLtdPicks();
+};
+$('#ltdOffers').onclick = async (e) => {
+  const r = await act('farm/ltd-aanbod', null, e.target); if (!r) return;
+  ltdOffers = r; renderLtdPicks(); if (!r.length) toast("Geen LTD's gezien. Er moet een account AFK zijn met de sniper aan");
+};
+const ltdNow = () => ((S && S.farm.clients) || []).find((x) => String(x.username).toLowerCase() === String(ltdUser).toLowerCase());
+async function ltdDo(wat, aan, b) { if (await act('farm/ltd-doe', { username: ltdUser, wat, aan }, b) !== null) toast('Gedaan', true); }
+$('#ltdPre').onclick = (e) => {
+  const c = ltdNow(), on = !(c && c.ltd && c.ltd.voorkoop > Date.now());
+  if (!on || confirm('Voorkoop koopt echt, met de credits van ' + ltdUser + '. Nu starten?')) ltdDo('voorkoop', on, e.target);
+};
+$('#ltdCheck').onclick = (e) => ltdDo('check', true, e.target);
+$('#ltdSim').onclick = (e) => ltdDo('simuleer', true, e.target);
 function renderLtdLog() {
   if (!ltdUser || !$('#ltdGate').classList.contains('show')) return;
+  const pre = ltdNow() && ltdNow().ltd && ltdNow().ltd.voorkoop, preTxt = pre > Date.now() ? 'Voorkoop stoppen (tot ' + time(pre) + ')' : 'Nu voorkopen';
+  if ($('#ltdPre').textContent !== preTxt) $('#ltdPre').textContent = preTxt;
   const c = ((S && S.farm.clients) || []).find((x) => String(x.username).toLowerCase() === String(ltdUser).toLowerCase());
   const log = (c && c.ltd && c.ltd.log) || [];
   const html = log.length ? log.map((l) => '<div class="' + esc(l.cls) + '">' + esc(l.t) + ' ' + esc(l.msg) + '</div>').join('')
@@ -786,7 +822,7 @@ function ltdForm() {
     return m ? { level: Number(m[1]), kw: m[2].trim() } : { level: 1, kw: r };
   });
   // Only what you changed here: the rest stays as it is in the account's own window
-  const now = ltdExtra(), changed = Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== ltdShown[k]));
+  const now = ltdExtra(), changed = Object.fromEntries(Object.entries(now).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(ltdShown[k])));
   return { ...changed, enabled: $('#ltdEnabled').checked, buyRest: $('#ltdRest').checked, setFirst: $('#ltdSet').checked, priorities: prios };
 }
 $('#ltdSave').onclick = async (e) => { if (await act('farm/ltd-save', { username: ltdUser, ltd: ltdForm() }, e.target) !== null) toast('Opgeslagen', true); };
@@ -859,7 +895,7 @@ function renderTabs() {
   $('#tabsList').innerHTML = list.map((t) => {
     const btn = (what, txt, off) => '<button class="btn sm" data-t="' + what + '" data-nr="' + t.nr + '"' + (off || t.busy ? ' disabled' : '') + '>' + txt + '</button>';
     const info = !t.open ? 'dicht' : t.busy ? t.busy + '…' : t.error ? t.error : t.on ? (t.land + ' ' + t.ip).trim() + ' · ' + t.mb.toLocaleString('nl-BE') + ' MB' : 'proxy uit: je eigen IP';
-    return '<div class="f"><span style="min-width:0"><b>Venster ' + t.nr + '</b><small' + (t.open && !t.busy && (t.error || !t.on) ? ' style="color:var(--bad)"' : '') + '>' + esc(info) + '</small></span><span class="row" style="flex:none">'
+    return '<div class="f"><span style="min-width:0"><b>Venster ' + t.nr + '</b><small' + (t.open && !t.busy && (t.error || !t.on) ? ' style="color:var(--bad)"' : '') + '>' + esc(info + (t.open && t.account ? ' · ingelogd als ' + t.account : '')) + '</small></span><span class="row" style="flex:none">'
       + (t.open ? btn('new-ip', 'Ander IP', !t.on) + btn('toggle', t.on ? 'Proxy uit' : 'Proxy aan') + btn('close', 'Sluiten') : btn('open', 'Openen') + btn('clear', 'Wissen')) + '</span></div>';
   }).join('');
 }

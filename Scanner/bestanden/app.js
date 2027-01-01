@@ -974,6 +974,8 @@ const actions = {
     farmSync();
     const c = farmClients.get(String(b.username || '').toLowerCase());
     if (!c) throw new Error('onbekend account');
+    const tab = farmTab(c.acc.username);
+    if (tab) throw new Error('je bent met ' + c.acc.username + ' ingelogd in venster ' + tab + ' — sluit dat eerst');
     c._manual = true; c.paused = false;
     await withFarmGate(c.acc.username + ' opstarten', () => farmStartOne(c));
   },
@@ -1041,6 +1043,30 @@ const actions = {
     saveConfig({ farmAccounts: (config.farmAccounts || []).map((a) => Object.assign({}, a, { ltd: Object.assign({}, s, { enabled: ltdSettings(a).enabled, kijkt: ltdSettings(a).kijkt }) })) });
     farmSync(); await farmLtdApplyAll();
   },
+  // All LTDs the accounts here see now (one account may see a VIP page that another doesn't)
+  'farm/ltd-aanbod': async () => {
+    const all = new Map();
+    for (const l of await Promise.all([...farmClients.values()].map((c) => c.ltdAanbod().catch(() => null)))) for (const o of l || []) all.set(o.k, o);
+    return [...all.values()];
+  },
+  // The buttons of the sniper's own panel, for one account or (no username) for all that take part
+  'farm/ltd-doe': async (b) => {
+    if (!['voorkoop', 'check', 'simuleer'].includes(b.wat)) throw new Error('onbekende knop');
+    const key = String(b.username || '').toLowerCase();
+    const list = key ? [farmClients.get(key)].filter(Boolean) : [...farmClients.values()].filter((c) => c.status === 'afk' && c.ltd && c.ltd.on && !(b.wat === 'voorkoop' && b.aan && ltdSettings(c.acc).kijkt));
+    if (!list.length) throw new Error(key ? 'dit account draait niet' : 'geen account met de sniper aan');
+    const r = await Promise.all(list.map(async (c) => { const w = await c.ltdDoe(b.wat, !!b.aan); await farmLtdSync(c).catch(() => {}); return w ? c.acc.username + ': ' + w : ''; }));
+    farmPublish();
+    setTimeout(() => farmLtdApplyAll().catch(() => {}), 2500).unref(); // what it wrote in its log meanwhile
+    const bad = r.filter(Boolean);
+    if (bad.length === list.length) throw new Error(bad.join(' · '));
+    return { n: list.length - bad.length, fout: bad };
+  },
+  'farm/show': async (b) => {
+    const c = farmClients.get(String(b.username || '').toLowerCase());
+    if (!c) throw new Error('onbekend account');
+    await c.show();
+  },
   // Code for the LTD Sniper in your own browser, so that one scouts for the farm
   'farm/scout-code': async () => ({ code: await remote.scoutCode() }),
   'farm/stop-one': async (b) => {
@@ -1101,7 +1127,12 @@ const proxyTabs = new ProxyTabs({
     return { pool: (config.farmProxyPool || []).concat(own), taken: own.concat(accs.map((a) => a.poolProxy).filter(Boolean)) };
   },
   ghelooPath: () => F.findExtensionPath(config.farmExtensionPath),
-  onChange: (list) => { state.tabs = list; pushState(); },
+  onChange: (list) => {
+    const who = (l) => (l || []).filter((t) => t.account).map((t) => t.nr + t.account).join();
+    const moved = who(state.tabs) !== who(list);
+    state.tabs = list; pushState();
+    if (moved) farmTabsChanged();
+  },
 });
 state.tabs = proxyTabs.list();
 
@@ -1330,7 +1361,8 @@ function farmPublish() {
     const c = farmClients.get(String(a.username).toLowerCase());
     const stars = c && typeof c.stars === 'number' ? c.stars : (typeof a.stars === 'number' ? a.stars : null);
     const vpnLive = c && c.vpnCc && c.status !== 'uit' && c.status !== 'fout';
-    return { username: a.username, enabled: a.enabled !== false, roomId: a.roomId || '', status: c ? c.status : 'uit', detail: c ? c.detail : '', since: c ? c.since : null, port: c ? c.port : null,
+    const tab = farmTab(a.username);
+    return { username: a.username, enabled: a.enabled !== false, roomId: a.roomId || '', status: tab ? 'venster ' + tab : c ? c.status : 'uit', detail: tab ? 'jij bent hier ingelogd, de farm wacht' : c ? c.detail : '', since: c ? c.since : null, port: c ? c.port : null,
       proxyCc: c ? c.proxyCc : null, proxyMb: c && c.relay ? c.relay.paid / 1e6 : null,
       vpnCc: vpnLive ? c.vpnCc : null, vpnIp: vpnLive ? c.vpnIp || null : null,
       stars, starsGained: c && typeof c.stars === 'number' && typeof c.starsStart === 'number' ? c.stars - c.starsStart : null, starsLive: !!(c && typeof c.stars === 'number'),
@@ -1373,6 +1405,7 @@ const LTD_DEFAULTS = { enabled: true, priorities: [], buyRest: true, setFirst: f
 // in the account's own window stays
 const LTD_EXTRA = {
   first: (v) => (['VIP', 'Zeldzaams'].includes(v) ? v : ''), only: (v) => !!v, kijkt: (v) => !!v,
+  pickMode: (v) => !!v, picks: (v) => (Array.isArray(v) ? v : []).filter((p) => p && p.k).slice(0, 200).map((p) => ({ k: String(p.k), title: String(p.title || p.k) })),
   preAt: (v) => (/^([01]?\d|2[0-3]):[0-5]\d$/.test(v) ? v : ''), preMin: (v) => Math.min(120, Math.max(1, Math.round(Number(v)) || 10)),
 };
 function ltdSettings(a) {
@@ -1434,7 +1467,8 @@ async function farmLtdSync(c) {
   for (const k of ['deel', ...Object.keys(LTD_EXTRA)]) if (!(k in st.cfg)) delete want[k]; // older extension
   // priorities are compared on level + first keyword: the sniper expands known kinds itself
   const norm = (p) => (p || []).map((x) => x.level + ':' + String(x.kw).split(',')[0].trim().toLowerCase()).join('|');
-  const differs = Object.keys(want).some((k) => (k === 'priorities' ? norm(want[k]) !== norm(st.cfg[k]) : want[k] !== st.cfg[k]));
+  const ids = (p) => (p || []).map((x) => x.k).join('|');
+  const differs = Object.keys(want).some((k) => (k === 'picks' ? ids(want[k]) !== ids(st.cfg[k]) : k === 'priorities' ? norm(want[k]) !== norm(st.cfg[k]) : want[k] !== st.cfg[k]));
   if (differs) {
     st = (await c.ltdSet(want)) || st;
     if (want.on !== c._ltdOnLogged) {
@@ -1443,7 +1477,7 @@ async function farmLtdSync(c) {
     }
   }
   c.ltd = { on: !!st.cfg.on, rol: st.cfg.rol || '', deel: st.cfg.deel || '', wacht: !!st.wacht, running: !!st.running, baseline: !!st.baseline, pages: (st.pages || []).length,
-    extra: Object.fromEntries(Object.keys(LTD_EXTRA).map((k) => [k, st.cfg[k]])), lastIndexMs: st.lastIndexMs, log: (st.log || []).slice(0, 8) };
+    extra: Object.fromEntries(Object.keys(LTD_EXTRA).map((k) => [k, st.cfg[k]])), lastIndexMs: st.lastIndexMs, voorkoop: st.voorkoop || 0, log: (st.log || []).slice(0, 8) };
   // A buy / sold-out line in the sniper log is worth a line in the farm log too (once each).
   for (const l of (st.log || []).slice().reverse()) {
     if (!/buy|ok|err|test/.test(l.cls || '') || /^(Aan|Uit)/.test(l.msg)) continue;
@@ -1504,7 +1538,29 @@ function farmOpts(c) {
 // Accounts can be switched on/off while the farm runs (user, 2026-11-02). A client switched off
 // is removed from farmClients, but a start/check run that already holds it in its list must
 // then leave it alone — otherwise it would start (or "repair") a Brave for a disabled account.
-function farmLive(c) { return farmClients.get(String(c.acc.username).toLowerCase()) === c; }
+// The same goes for an account you play yourself in a blank proxy window.
+function farmLive(c) { return farmClients.get(String(c.acc.username).toLowerCase()) === c && !farmTab(c.acc.username); }
+// ── An account that is logged in in a blank proxy window (tabs.js) ──
+// Two windows with one player throw each other out, so the farm lets go of it until you are done there.
+function farmTab(name) { const k = String(name).toLowerCase(); const t = (state.tabs || []).find((x) => x.open && x.account && x.account.toLowerCase() === k); return t ? t.nr : 0; }
+const _inTab = new Map(); // name -> start it again afterwards?
+function farmTabsChanged() {
+  for (const [key, c] of farmClients) {
+    const nr = farmTab(key);
+    if (nr && !_inTab.has(key)) {
+      _inTab.set(key, !!c._manual && !c.paused && c.status !== 'uit');
+      L.log('farm', 'info', c.acc.username + ': jij bent ingelogd in venster ' + nr + ' — de farm laat dit account los');
+      c.stop().catch(() => {}).then(farmPublish);
+    } else if (!nr && _inTab.has(key)) {
+      const again = _inTab.get(key) && !c.paused;
+      _inTab.delete(key);
+      L.log('farm', 'info', c.acc.username + ': venster is vrij' + (again || (state.farm.running && !c.paused) ? ' — de farm neemt het weer over' : ''));
+      if (state.farm.running) { if (!c.paused) farmStartAll().catch(() => {}); }
+      else if (again) withFarmGate(c.acc.username + ' opstarten', () => farmStartOne(c)).catch(() => {});
+    }
+  }
+  farmPublish();
+}
 // A start that hangs must not keep the rest waiting for ever
 async function farmTimed(c, fn) {
   let late = false;
@@ -1548,7 +1604,7 @@ async function farmStartAll() {
   if (state.farm.busy) { _farmStartPending = true; return; }
   _farmStartPending = false;
   farmSync();
-  const todo = [...farmClients.values()].filter((c) => c.status !== 'afk' && !c.paused).sort((a, b) => a.slot - b.slot);
+  const todo = [...farmClients.values()].filter((c) => c.status !== 'afk' && !c.paused && farmLive(c)).sort((a, b) => a.slot - b.slot);
   if (!todo.length) return;
   state.farm.busy = true; pushState();
   try {
@@ -1632,7 +1688,7 @@ async function farmLoop() {
       else if (frozenMs && c.status === 'afk') c.set('afk', 'in kamer ' + c.acc.roomId + ' · ping bevroren sinds ' + Math.round(frozenMs / 1000) + 's');
       else if (!frozenMs && c.status === 'afk' && /bevroren/.test(c.detail)) c.set('afk', 'in kamer ' + c.acc.roomId);
       const ok = s && s.ws && s.self && c.rotates === !!config.farmRotate
-        && (c.rotates ? s.rust : (!c.acc.roomId || String(s.room) === String(c.acc.roomId))) && c.browser && c.browser.isConnected()
+        && (c.rotates ? s.rust : (c.acc.roomId && String(s.room) === String(c.acc.roomId))) && c.browser && c.browser.isConnected()
         && frozenMs < F.FROZEN_LIMIT_MS;
       // VPN dropped but the hotel connection is fine (ping not frozen): only reconnect Surfshark —
       // no re-login, no pausing the other scanners (user, 2026-11-02). Should the reconnect break
@@ -1682,6 +1738,43 @@ async function farmLoop() {
   }
   if (gen === _farmGen) { state.farm.nextCheck = null; pushState(); }
 }
+// Accounts started with their own Start button while the farm itself is off: nobody looked after them, so a closed
+// window stayed "afk" for ever (user, 2027-01-01). Only mends what was started; a window you closed stays closed.
+let _watching = false;
+async function farmWatchManual() {
+  if (_watching || state.farm.running || state.farm.busy || _shuttingDown) return;
+  _watching = true;
+  try {
+    for (const c of farmClients.values()) {
+      const mine = () => farmLive(c) && c._manual && !c.paused && c.status === 'afk' && !state.farm.running;
+      if (!mine()) continue;
+      const stops = c.stops;
+      if (!(await c.alive())) {
+        if (!mine() || c.stops !== stops) continue;
+        await c.stop().catch(() => {});
+        c.set('fout', 'het venster is gesloten — klik Start om het opnieuw te openen');
+        L.log('farm', 'warn', c.acc.username + ': venster is gesloten — niet meer online');
+        continue;
+      }
+      const s = await c.hotelState();
+      if (!mine() || c.stops !== stops) continue;
+      farmTrackStars(c, s);
+      const ok = s && s.ws && s.self && c.rotates === !!config.farmRotate && (c.rotates ? s.rust : c.acc.roomId && String(s.room) === String(c.acc.roomId));
+      c._off = ok ? 0 : (c._off || 0) + 1;
+      if (ok) { await farmLtdSync(c).catch(() => {}); continue; }
+      if (c._off < 2) continue; // one odd moment is no reason to start over
+      c._off = 0;
+      try { await farmTimed(c, () => c.check(farmOpts(c))); await farmLtdSync(c).catch(() => {}); }
+      catch (e) {
+        if (farmWasStopped(c, stops, e) || !farmLive(c)) continue;
+        c.set('fout', e.message.split('\n')[0] + ' — klik Start');
+        L.log('farm', 'error', c.acc.username + ':', e.message.split('\n')[0]);
+      }
+    }
+    farmPublish();
+  } finally { _watching = false; }
+}
+if (!process.argv.includes('--no-autoconnect')) setInterval(() => farmWatchManual().catch(() => {}), 20000).unref();
 function startFarm() { if (!state.farm.running) { for (const c of farmClients.values()) c.paused = false; state.farm.running = true; pushState(); farmLoop(); } }
 async function stopFarmAll() {
   state.farm.running = false; farmWaker.wake();

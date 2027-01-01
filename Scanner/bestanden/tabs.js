@@ -45,7 +45,7 @@ export class ProxyTabs {
 
   save() { fs.mkdirSync(path.dirname(this.file), { recursive: true }); fs.writeFileSync(this.file, JSON.stringify(this.saved)); }
   pub(w) {
-    return { nr: w.nr, open: true, busy: w.busy, on: !w.relay.off, ip: w.ip, land: w.land, cc: w.cc, canCc: w.canCc, mb: Math.round(w.relay.paid / 1e5) / 10, error: w.error,
+    return { nr: w.nr, open: true, busy: w.busy, on: !w.relay.off, ip: w.ip, land: w.land, cc: w.cc, canCc: w.canCc, mb: Math.round(w.relay.paid / 1e5) / 10, error: w.error, account: w.account,
       leet: Object.keys(w.relay.hosts).some((h) => /(^|\.)leet\.city$/.test(h)) };
   }
   list() {
@@ -108,7 +108,7 @@ export class ProxyTabs {
     if (this.wins.has(nr)) throw new Error('venster ' + nr + ' is al open');
     const had = this.saved[nr] || {};
     const want = COUNTRIES.includes(cc) ? cc : had.cc || '';
-    const w = { nr, tag: want === (had.cc || want) ? had.tag || '' : '', cc: want, ip: '', land: '', error: '', busy: '', canCc: false, key: crypto.randomBytes(24).toString('hex') };
+    const w = { nr, tag: want === (had.cc || want) ? had.tag || '' : '', cc: want, ip: '', land: '', error: '', busy: '', account: '', canCc: false, key: crypto.randomBytes(24).toString('hex') };
     w.relay = new Relay('127.0.0.1:1', { all: true, control: (q, r) => this.control(w, q, r) });
     this.wins.set(nr, w);
     try {
@@ -221,7 +221,10 @@ export class ProxyTabs {
         if (u.pathname === '/aan') await this.toggle(w.nr, true);
         else if (u.pathname === '/uit') await this.toggle(w.nr, false);
         else if (u.pathname === '/ip') await this.newIp(w.nr, u.searchParams.get('land') || '');
-        else return answer(404, {});
+        else if (u.pathname === '/naam') { // who is logged in to Leet in this window
+          const name = String(u.searchParams.get('n') || '').trim().slice(0, 40);
+          if (name !== w.account) { w.account = name; log('info', 'venster ' + w.nr + ': ' + (name ? 'ingelogd als ' + name : 'niet meer ingelogd')); this.changed(); }
+        } else return answer(404, {});
       }
       answer(200, this.pub(w));
     } catch (e) { answer(200, { ...this.pub(w), error: first(e) }); }
