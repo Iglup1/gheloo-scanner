@@ -655,6 +655,7 @@ function runPokemonScan(force) {
   if (state.pkscan.busy) return Promise.resolve();
   return withScanLock(async () => {
     if (state.pkscan.busy || (!force && Date.now() < pkscanDueAt())) return;
+    if (!force && !mainWanted() && [...farmClients.values()].some((c) => c.status !== 'uit')) return; // you only farm now: wait
     if (!force && !state.browser.connected) { L.log('scan', 'info', 'Pokémon-scan staat klaar, maar Brave is niet gekoppeld — wacht tot Brave gekoppeld is'); return; }
     state.pkscan.busy = true; _pkscanStop = false; state.pkscan.progress = null; pushState();
     try {
@@ -728,6 +729,7 @@ function switchProfile(name) {
   config = loadConfig();
   for (const c of farmClients.values()) c.stop().catch(() => {});
   farmClients.clear();
+  forgetRunning();
   farmSync();
   remote.sync();
   L.log('gui', 'info', 'profiel: ' + name);
@@ -1247,6 +1249,14 @@ let _farmGate = null;
 // Everybody still busy is waiting for a person to tick the robot check: that must not hold up the news
 function farmWaitsForYou() { const s = [...farmClients.values()].map((c) => c.status); return s.includes('vink aan!') && !s.some((x) => x.endsWith('…')); }
 async function farmPause() { while (_farmGate && !farmWaitsForYou()) await Promise.race([_farmGate.catch(() => {}), L.sleep(2000)]); }
+// Is a scanner on that works in the main Brave? What was on last time (config) does not count: starting farm
+// accounts used to link the main Brave for that, and then the weekly Pokémon scan began as well (user, 2027-01-01).
+function mainWanted() { return ['news', 'scan', 'assets', 'pkscan'].some((k) => state[k].running || state[k].busy); }
+// A new session: only what is started from now on may come back after a crash
+function forgetRunning() {
+  const was = ['newsRunning', 'scanRunning', 'assetsRunning', 'farmRunning'].filter((k) => config[k]);
+  if (activeProfile && was.length) saveConfig(Object.fromEntries(was.map((k) => [k, false])));
+}
 async function withFarmGate(label, fn) {
   while (_farmGate) await _farmGate.catch(() => {});
   let release;
@@ -1254,7 +1264,7 @@ async function withFarmGate(label, fn) {
   L.log('farm', 'info', label + ' — andere scanners even gepauzeerd');
   try { return await fn(); }
   finally {
-    const needMain = config.newsRunning || config.scanRunning || config.assetsRunning;
+    const needMain = mainWanted();
     _farmGate = null; release();
     if (needMain) {
       try { await ensureReady({ needLogin: true, tag: 'login' }); L.log('farm', 'info', 'hoofdaccount gecontroleerd — andere scanners gaan verder'); }
@@ -1838,6 +1848,7 @@ server.listen(PORT, '127.0.0.1', () => {
     if (config.farmRunning) setTimeout(startFarm, 5000);
   } else if (wasOn.length) {
     L.log('gui', 'info', 'vorige keer stonden aan: ' + wasOn.join(' + ') + ' — klik Start om te hervatten');
+    forgetRunning();
   }
   if (config.pkscanAuto && activeProfile) setTimeout(() => runPokemonScan(false), 60000); // due one? only runs if Brave is already linked
   // After an automatic restart (run-gui.cmd passes --restarted) the old window reconnects by
