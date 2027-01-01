@@ -1,0 +1,40 @@
+// Start list for verborgen.js: hidden shop pages already found, so a fresh browser profile
+// shows them at once. Raise v when pages are added; every profile then merges the list once.
+window.__ghk_verborgen_start = {
+  v: 1,
+  pages: {
+    5391: {"title":"leetmasters bankje +5","items":["frank_leetmasters_bankje","frank_leetmasters_hendellicht","frank_leetmasters_museumvitrine","frank_leetmasters_museumvitrine","frank_leetmasters_schuiftegel","frank_leetmasters_stoel"]},
+    5387: {"title":"leetmasters trophy","items":["frank_leetmasters_trophy"]},
+    5386: {"title":"beehive bulb +7","items":["liveween20_beehive_bulb","liveween20_chupa","liveween20_cola","liveween20_dragonlamp","liveween20_ele","liveween20_fan","liveween20_icecream","liveween20_parsol"]},
+    5385: {"title":"Paddenstoel Draak +4","items":["cstm_r26_Paddenstoel_Draak","cstm_r26_Paddenstoel_Kussen","cstm_r26_Paddenstoel_Hippo","cstm_r26_Paddenstoel_Lantaarn","cstm_r26_Paddenstoel_Markie"]},
+    5378: {"title":"y26 ramadan pillow +5","items":["ctsm_y26_ramadan_pillow","ctsm_y26_ramadan_agg","ctsm_y26_ramadan_dragon","ctsm_y26_ramadan_fan","ctsm_y26_ramadan_umbrella","ctsm_y26_ramadan_ne3ne3"]},
+    5376: {"title":"horsefigure1 +5","items":["china_horsefigure1","china_horsefigure2","cstm_yaki26_horsefigure_red","cstm_yaki26_horsefigure_blue","cstm_yaki26_horsefigure_green","cstm_yaki26_horsefigure_rose"]},
+    5362: {"title":"pilzhippo +32","items":["st_pilzhippo","rare_eisma_fadediced16","rare_eisma_galaxyice16","fuma18_summerfan","rare_dragonfountain_rose","seegarten_fountain","china_goldenox","nesa_wave_dragon","rare_r22_treasureboxtank","rare_r22_carbootcabinet","rare_r22_bluerocococlock","ltd22_giantcrystal","china_goldentiger","Royal_throne_Atlanta","amethystangel_theemre","Bubblejuice_egg_Atlanta","darkangel_theemre","goldangel_theemre","Panda_parasol","china_goldenrabbit","china_goldendragon","china_goldensnake","ctsm_y25_royaleaster_dragon","ctsm_y25_royaleaster_throne","ctsm_y25_royaleaster_bunny","ctsm_y25_royaleaster_egg","ctsm_y25_royaleaster_ice","cstm_r25_DVDD_Voodoo","cstm_r25_DVDD_kussen","cstm_r25_DVDD_paard"]},
+    5353: {"title":"Sloth +2","items":["cstm_f25_Sloth","cstm_f25_Elephant","cstm_f25_Panda"]},
+    5352: {"title":"fant +6","items":["cstm_f25_fant","cstm_f25_throne","cstm_f25_dragon","cstm_f25_phoenix","cstm_f25_JOEPmushrooms","cstm_f25_fairy","cstm_f25_gnome"]},
+    5351: {"title":"h24 xmas snowcat +5","items":["nft_h24_xmas_snowcat","nft_h24_xmas_snowcroc","nft_h24_xmas_snowdog","nft_h24_xmas_snowduck","nft_h24_xmas_snowfrank","nft_h24_xmas_snowhotel"]},
+    5350: {"title":"raichu saeule exoq +4","items":["st_raichu_saeule_exoq","st_raichu_eismaschine_exoq","st_raichu_brunnen_exoq","st_raichu_ventilator_exoq","st_raichu_drachenlampe_exoq"]},
+    5343: {"title":"awards panda +2","items":["cstm_yaki23_awards_panda","cstm_yaki23_awards_hedgehog","cstm_yaki23_awards_cloudegg"]},
+    5342: {"title":"Laser Atlanta +5","items":["Hanami_Laser_Atlanta","Hanami_Icecream_Atlanta","Hanami_Egg_Atlanta","Hanami_Throne_Atlanta","Hanami_Pillar_Atlanta","Hanami_Dragon_Atlanta"]},
+    5323: {"title":"xtra unseen +1","items":["wf_xtra_unseen","wf_xtra_random"]},
+    5322: {"title":"cnd actor in group +10","items":["wf_cnd_actor_in_group","wf_cnd_furnis_hv_avtrs","wf_cnd_match_snapshot","wf_cnd_not_in_group","wf_cnd_not_hv_avtrs","wf_cnd_user_count_in","wf_cnd_not_user_count","wf_cnd_not_match_snap","wf_cnd_actor_in_team","wf_cnd_not_in_team","wf_cnd_has_handitem"]},
+    5321: {"title":"act toggle state +2","items":["wf_act_toggle_state","wf_act_match_to_sshot","wf_act_move_rotate"]},
+    5320: {"title":"trg bot reached avtr","items":["wf_trg_bot_reached_avtr"]},
+    5310: {"title":"lente23 ijsmachine +4","items":["cstm_cait_lente23_ijsmachine","cstm_cait_lente23_draak","cstm_cait_lente23_paal","cstm_cait_lente23_kussen","cstm_cait_lente23_ei"]},
+    5006: {"title":"loterij*1 +6","items":["prizetrophy_loterij*1","prizetrophy_loterij*2","prizetrophy_loterij*3","trophy_CVDM","Trophy_YCPT","trophy_STT","ctsm_y25_creabea_trophy"]},
+    3023: {"title":"wean tuyau +20","items":["habbox_wean_tuyau","habbox_wean_tapis_rond","habbox_wean_tapis_ovale","habbox_wean_statue_fee","habbox_wean_statue_elephant","habbox_wean_serre","habbox_wean_rose_eternel","habbox_wean_rateau","habbox_wean_pot_fleurs","habbox_wean_plaid","habbox_wean_nappe","habbox_wean_fleur_chinoise","habbox_wean_fauteuil","habbox_wean_couverture1","habbox_wean_couverture","habbox_wean_coussin5","habbox_wean_coussin4","habbox_wean_coussin3","habbox_wean_coussin2","habbox_wean_corde_linge","habbox_wean_beche"]},
+    3022: {"title":"wean tapis +21","items":["habbox_wean_tapis","habbox_wean_pouf","habbox_wean_coussin","habbox_vase_wean","habbox_tapis_wean","habbox_sol_wean","habbox_pouff_wean","habbox_plinthe_wean","habbox_plateau_wean","habbox_plaid_wean","habbox_fenetre03_wean","habbox_fenetre02_wean","habbox_fenetre01_wean","habbox_couverture02_wean","habbox_couverture_wean","habbox_coussin05_wean","habbox_coussin04_wean","habbox_coussin03_wean","habbox_coussin02_wean","habbox_coussin01_wean","habbox_bureau_wean","habbox_buches_wean"]},
+    2711: {"title":"mini bowlerhat dark +6","items":["clothing_mini_bowlerhat_dark","clothing_mini_bowlerhat_cream","clothing_mini_bowlerhat_gold","clothing_mini_bowlerhat_green","clothing_mini_bowlerhat_red","clothing_mini_bowlerhat_purple","clothing_mini_bowlerhat_blue"]},
+    2710: {"title":"badasshelmet +9","items":["clothing_badasshelmet","clothing_layerbuns","clothing_demoneyes","clothing_herochest","clothing_rebelchest","clothing_herohelmet","clothing_legarmour","clothing_plaguemask","clothing_zombieeyes","clothing_shoearmour"]},
+    2709: {"title":"r16 party14 +6","items":["clothing_r16_party14","clothing_r16_party13","clothing_r16_party11","clothing_r16_party9","clothing_r16_party12","clothing_r16_party10","clothing_r18_diaparty"]},
+    2708: {"title":"wink +11","items":["clothing_wink","clothing_love","clothing_surprised","clothing_happy","clothing_poop","clothing_angry","clothing_sad","clothing_excited","clothing_cool","clothing_shy","clothing_bobba","clothing_silly"]},
+    2526: {"title":"","items":[]},
+    2199: {"title":"","items":[]},
+    2197: {"title":"","items":[]},
+    2093: {"title":"HHAU","items":["USJ_HHAU"]},
+    2086: {"title":"","items":[]},
+    2081: {"title":"","items":[]},
+    480: {"title":"tiles 1 +30","items":["Rons_tiles_1","Rons_tiles_2","Rons_tiles_3","Rons_tiles_4","Rons_tiles_5","Rons_tiles_6","Rons_tiles_7","Rons_tiles_8","Rons_tiles_9","Rons_tiles_10","Rons_tiles_11","Rons_tiles_12","Rons_tiles_13","Rons_tiles_14","Rons_tiles_15","Rons_tiles_16","Rons_tiles_17","Rons_tiles_18","Rons_tiles_19","Rons_tiles_20","Rons_tiles_21","Rons_tiles_22","Rons_tiles_23","Rons_tiles_24","Rons_tiles_25","Rons_tiles_26","Rons_tiles_27","Rons_tiles_28","Rons_tiles_29","Rons_tiles_30"]},
+    416: {"title":"awards chair +4","items":["cstm_yaki23_awards_chair","cstm_yaki23_awards_fant","cstm_yaki23_awards_egg","cstm_yaki23_awards_throne","cstm_yaki23_awards_dragon"]}
+  }
+};

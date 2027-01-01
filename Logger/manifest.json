@@ -1,0 +1,100 @@
+{
+  "manifest_version": 3,
+  "name": "Gheloo",
+  "version": "4.0.0",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "description": "Leet+ v4.0.0 (29-12-2026). Praten met een programma op je pc is alleen voor het Spotify-vakje.",
+  "background": {
+    "service_worker": "achtergrond4.js"
+  },
+  "permissions": ["tabs", "alarms", "storage", "scripting", "nativeMessaging", "downloads"],
+  "content_scripts": [
+    {
+      "matches": ["https://www.leet.city/hotel"],
+      "js": ["core/klokken.js", "core/uit.js", "core/invoer.js", "core/eval-hook.js", "core/ws-url.js", "core/loading.js", "core/data.js", "core/pkt.js", "core/packet-db.js", "core/ws.js", "core/parsers.js", "core/supabase.js", "core/update-toast.js", "core/avatar-img.js", "extensions/userext/manager.js", "extensions/settings/licht-css.js", "extensions/settings/kleuren.js", "extensions/settings/donker-css.js", "extensions/settings/donker.js", "extensions/settings/meubelnotities.js", "extensions/settings/inloggen.js", "extensions/settings/soepel.js", "extensions/settings/snelklik.js", "extensions/settings/klikeffect.js", "extensions/settings/haperingen.js", "extensions/settings/aarde.js", "content.js",
+        "extensions/scripting/sender.js",
+        "extensions/scripting/logger.js",
+        "extensions/scripting/packet-manipulator.js",
+        "extensions/scripting/packet-database.js",
+        "extensions/scripting/verborgen_data.js",
+        "extensions/scripting/macro-editor.js", "extensions/scripting/macros.js",
+        "extensions/scripting/multitab.js",
+        "extensions/scripting/walk-sync.js",
+        "extensions/scripting/room-inspector.js",
+        "extensions/games/live-log.js", "extensions/games/biljart-spellen.js",
+        "extensions/rooms/furni-hider.js",
+        "extensions/rooms/room-clone.js",
+        "extensions/rooms/area-mover.js",
+        "extensions/rooms/floor-editor.js",
+        "extensions/rooms/room-viewer-loader.js",
+        "extensions/rooms/poster-mover.js",
+        "extensions/rooms/roomad-mover.js",
+        "extensions/rooms/wall-aligner.js",
+        "extensions/rooms/pixel-art.js",
+        "extensions/rooms/room-deleter.js",
+        "extensions/rooms/afk-room-builder.js",
+        "extensions/rooms/photo-overlay.js",
+        "extensions/rooms/zoom-plus.js",
+        "extensions/rooms/meubel-hoogte.js", "extensions/rooms/koopbaar.js", "extensions/rooms/plaats-fix.js", "extensions/rooms/bouw-teller.js", "extensions/rooms/bouwstand.js", "extensions/rooms/snelbalk.js", "extensions/rooms/assen.js", "extensions/rooms/plaatje-herladen.js", "extensions/rooms/wired-terug.js", "extensions/rooms/wired-leren.js", "extensions/rooms/wired-gebied.js",
+        "extensions/rooms/nieuwe-kamer.js", "extensions/rooms/bouwmode.js", "extensions/rooms/wired-kiezer.js", "extensions/rooms/groepen.js", "extensions/rooms/wired-koppelingen.js", "extensions/rooms/wired-notities.js", "extensions/rooms/ongedaan.js", "extensions/rooms/klikvlak.js", "extensions/rooms/rollertijd.js", "extensions/rooms/muisvakje.js", "extensions/rooms/verborgen-vloer.js", "extensions/rooms/auto-eject.js",
+        "extensions/fun/user-database.js", "extensions/fun/kamer-scanner.js",
+        "extensions/fun/outfit-randomizer.js",
+        "extensions/fun/omkleed-plus.js",
+        "extensions/fun/clothing-logger.js",
+        "extensions/fun/look-link.js",
+        "extensions/fun/shop-aantal.js",
+        "extensions/fun/shop-plus.js", "extensions/fun/inventaris-mappen.js",
+        "extensions/fun/catalog-logger.js",
+        "extensions/fun/mimic.js",
+        "extensions/fun/iedereen-look.js",
+        "extensions/fun/eigen-reeksen.js",
+        "extensions/fun/regenboog-profiel.js",
+        "extensions/fun/aura-effecten.js",
+        "extensions/fun/friendbot.js",
+        "extensions/fun/marktplaats.js", "extensions/fun/marktplaats-filter.js",
+        "extensions/exploits/marktplaats.js",
+        "extensions/exploits/packet-race-test.js",
+        "extensions/exploits/photo-library.js",
+        "extensions/exploits/mass-tools.js",
+        "extensions/exploits/ltd-sniper.js",
+        "extensions/settings/room-history.js",
+        "extensions/settings/ruillog.js",
+        "extensions/settings/sneltoetsen.js", "extensions/settings/xmouse.js", "extensions/settings/opname-scherm.js", "extensions/settings/opname.js",
+        "extensions/settings/voorkeuren.js", "extensions/settings/spotify.js",
+        "extensions/settings/marktplaats-notes.js", "extensions/settings/verborgen_start.js", "extensions/settings/verborgen.js", "extensions/settings/aura-verbergen.js", "extensions/settings/chat-dempen.js",
+        "extensions/settings/lokaal.js", "extensions/settings/voorbeeld-soepel.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
+    },
+    {
+      "matches": ["https://www.leet.city/hotel"],
+      "js": ["core/bridge.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": ["https://furnis.databin.uk/*"],
+      "js": ["core/site-bridge.js"],
+      "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://www.leet.city/ruilwaarde"],
+      "js": ["extensions/fun/marktplaats-scan-worker.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "host_permissions": ["https://www.leet.city/*", "https://qwcfsqsrtegyvvwkzcgb.supabase.co/*", "https://data.databin.uk/*", "https://userlogger.databin.uk/*", "https://marktplaats.databin.uk/*", "https://api.github.com/*", "https://github.com/*", "https://*.githubusercontent.com/*", "https://ipapi.co/*", "http://127.0.0.1:7777/*"]
+}

@@ -1,0 +1,17 @@
+node_modules/
+browser-profile/
+.env
+seen-news.json
+config.json
+submitted-pokemon.json
+gui.log
+pending-pokemon.json
+gui-window-profile/
+submit-fout.png
+assets-state.json
+assets-pending/
+category-scan-times.json
+farm-profiles/
+scanner.log
+scanner.old.log
+profiles/

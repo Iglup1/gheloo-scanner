@@ -1,0 +1,16 @@
+{
+  "name": "ruilwaarde-local-scan",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local ruilwaarde scanner — real logged-in Chrome via Playwright, no proxy needed.",
+  "scripts": {
+    "login": "node scan.js --login",
+    "scan": "node scan.js",
+    "loop": "node scan.js --loop",
+    "gui": "node app.js"
+  },
+  "dependencies": {
+    "playwright": "^1.48.0"
+  }
+}

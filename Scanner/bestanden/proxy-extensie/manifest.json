@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Proxy-knop",
+  "version": "1.0",
+  "description": "Proxy aan/uit, ander IP en land voor dit venster (werkt alleen samen met de scanner).",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqm43u7kWxDTk6+JoB2CSutrUkKtmI41tx/gu3TKjmDAkaPnlMardS396DbgN+SRuTVqi5q7GA9iUC7rXRThOGEdzOTRhHVpTmLt31ZCGfYSwYm3ySnQsFdal9hTpy7srWC8Vr0UuYL25LzvD5eWKoV5FHUq58HqxqAQ0FsjUhTP1024yGCdrz0IU83SH0RZo43Q4PeR931nL+QWwEu+mMlJmU1zDumS6Kz3NA2E/2s5Nd3lOZAPunk5mVdNymAKCF+nffsOETJhnECCrF9RwzHoYac90x/iTVmRXeYFwbvWMqr+hd4UZ7hi9jnmCrhBxEA+OtXKbsLMmKjsir58GuwIDAQAB",
+  "permissions": [
+    "alarms"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "achter.js"
+  },
+  "action": {
+    "default_title": "Proxy",
+    "default_popup": "paneel.html"
+  }
+}

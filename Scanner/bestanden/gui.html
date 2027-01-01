@@ -1,0 +1,1088 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gheloo Scanner</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312131A'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23A6B0FF' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0A0B10;--card:#12131A;--raise:#1c1e2a;--line:#23252f;--text:#eceefb;--muted:#82849a;--dim:#5c5e6b;--eyebrow:#6C7CFF;--accent:#A6B0FF;--ok:#7CE0B0;--warn:#ffcf6b;--bad:#ff7b7b;--yellow:#ffcb05}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:12px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;padding:10px}
+.app{display:flex;flex-direction:column;height:100%;background:var(--card);border-radius:14px;box-shadow:0 12px 34px rgba(0,0,0,.55);overflow:hidden}
+.hdr{display:flex;align-items:center;gap:8px;padding:12px 14px;background:var(--bg)}
+.eyebrow{font:700 9px/1 monospace;letter-spacing:1.5px;color:var(--eyebrow);text-transform:uppercase}
+.title{font:600 13px system-ui;flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;max-width:190px;padding:3px 9px;border-radius:999px;background:var(--raise);border:1px solid var(--line);color:var(--muted);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quit{background:none;border:0;color:var(--dim);font-size:18px;line-height:1;padding:0 2px 2px 6px;cursor:pointer}
+.quit:hover{color:var(--bad)}
+.closed{position:fixed;inset:10px;display:none;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:var(--card);border-radius:14px;color:var(--muted);text-align:center}
+.closed b{color:var(--text);font-size:14px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--bad);flex:none}
+.dot.on{background:var(--ok)}
+.tabs{display:flex;gap:4px;padding:8px 10px;background:var(--bg);border-top:1px solid var(--line)}
+.tab{flex:1;background:transparent;border:1px solid transparent;color:var(--muted);font:600 11px system-ui;padding:6px 0;border-radius:8px;cursor:pointer}
+.tab:hover{color:var(--text)}
+.tab.active{background:var(--raise);border-color:var(--line);color:var(--text)}
+main{flex:1;overflow:auto;padding:12px}
+main::-webkit-scrollbar,.log::-webkit-scrollbar,.list::-webkit-scrollbar{width:8px}
+main::-webkit-scrollbar-thumb,.log::-webkit-scrollbar-thumb,.list::-webkit-scrollbar-thumb{background:#262938;border-radius:8px}
+.view{display:none;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
+.view.active{display:grid}
+.col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.span{grid-column:1/-1}
+@media (max-width:720px){.view{grid-template-columns:minmax(0,1fr)}}
+.sec{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.sec>h3,.sec>summary{margin:0 0 8px;font:700 9px/1 monospace;letter-spacing:1.3px;color:var(--dim);text-transform:uppercase;list-style:none;cursor:default;display:flex;align-items:center;gap:6px}
+details.sec>summary{cursor:pointer;margin:0}
+details.sec[open]>summary{margin-bottom:8px}
+details.sec>summary::before{content:"▸";color:var(--dim);font-size:10px;transition:transform .15s}
+details.sec[open]>summary::before{transform:rotate(90deg)}
+details.sec>summary::-webkit-details-marker{display:none}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.btn{background:var(--raise);color:var(--text);border:1px solid var(--line);border-radius:8px;font:600 11px system-ui;padding:6px 10px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#353849}
+.btn.sm{font-size:10px;padding:4px 8px;color:var(--muted)}
+.btn.sm:hover{color:var(--text)}
+.btn.go{background:var(--accent);border-color:var(--accent);color:#0A0B10}
+.btn.stop{background:transparent;color:var(--bad);border-color:#43262d}
+.btn:disabled{opacity:.4;cursor:default}
+.status{color:var(--muted);font-size:11px;margin-top:6px;font-variant-numeric:tabular-nums}
+.status b{color:var(--text);font-weight:600}
+.f{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;font-size:11px}
+.f+.f{border-top:1px solid #1a1c26}
+.f small{display:block;color:var(--dim);font-size:10px}
+input.in{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 8px;width:100%}
+input.in:focus{outline:none;border-color:var(--accent)}
+input.num{width:72px;text-align:right}
+.stack{display:flex;flex-direction:column;gap:6px}
+.stack label{color:var(--dim);font-size:10px;display:flex;flex-direction:column;gap:3px}
+.sw{position:relative;width:32px;height:18px;flex:none}
+.sw input{opacity:0;width:0;height:0}
+.sw span{position:absolute;inset:0;background:#262938;border-radius:999px;cursor:pointer;transition:.15s}
+.sw span::after{content:"";position:absolute;width:12px;height:12px;left:3px;top:3px;border-radius:50%;background:#9a9db3;transition:.15s}
+.sw input:checked+span{background:var(--accent)}
+.sw input:checked+span::after{transform:translateX(14px);background:#0A0B10}
+.farm-row .pw{position:relative;display:block;min-width:0}
+.farm-row .pw input{width:100%;padding-right:22px}
+.farm-row .eye{position:absolute;right:3px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;font-size:11px;opacity:.7;padding:0}
+.farm-row .eye:hover{opacity:1}
+.farm-row .mv{display:flex;flex-direction:column;gap:1px}
+.farm-row .mvb{background:none;border:0;color:var(--dim);font-size:9px;line-height:1;padding:1px 2px;cursor:pointer}
+.farm-row .mvb:hover:not(:disabled){color:var(--accent)}
+.farm-row .mvb:disabled{opacity:.25;cursor:default}
+.farm-row{display:grid;grid-template-columns:32px minmax(0,1.2fr) minmax(0,1fr) 56px 82px 16px 22px;gap:6px;align-items:center;padding:6px;border-radius:10px;background:var(--card);border:1px solid var(--line);margin-top:6px}
+.farm-row.off{opacity:.55}
+.farm-row .proxy{grid-column:2/-1}
+.farm-row input.in{padding:4px 6px;font-size:11px}
+.farm-row .rm{background:none;border:0;color:var(--dim);font-size:16px;cursor:pointer;padding:0}
+.farm-row .rm:hover{color:var(--bad)}
+.farm-meta .stars{color:var(--yellow);font-weight:700}
+.ltdlog{max-height:110px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:10px/1.5 monospace;color:var(--muted)}
+.ltdlog .buy,.ltdlog .ok{color:var(--ok)}.ltdlog .err{color:var(--bad)}.ltdlog .test{color:var(--warn)}
+textarea.in{width:100%;min-height:74px;resize:vertical;font:11px/1.45 monospace}
+.farm-meta{grid-column:2/-1;display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:10px;color:var(--muted)}
+.farm-head{display:grid;grid-template-columns:32px minmax(0,1.2fr) minmax(0,1fr) 56px 82px 16px 22px;gap:6px;padding:0 6px;font:700 9px/1 monospace;letter-spacing:1px;color:var(--dim);text-transform:uppercase}
+.poke{display:grid;grid-template-columns:56px 56px minmax(0,1fr);gap:10px;align-items:center;padding:8px;border-radius:10px;background:var(--card);border:1px solid var(--line);margin-top:8px}
+.poke img{width:56px;height:56px;object-fit:contain;border-radius:8px;background:var(--bg)}
+.poke .nm{font-size:15px;font-weight:800;color:var(--yellow);line-height:1.1}
+.poke .mt{color:var(--dim);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.poke .mt a{color:inherit;text-decoration:none}
+.poke .sent{color:var(--text);font-weight:600}
+.poke .dt{font-size:10px;margin-top:3px;color:var(--muted);word-break:break-word}
+.badge{display:inline-block;padding:1px 7px;border-radius:999px;font:700 9px/1.6 system-ui;background:#262938;color:var(--text)}
+.badge.ok{background:rgba(124,224,176,.14);color:var(--ok)}
+.badge.warn{background:rgba(255,207,107,.14);color:var(--warn)}
+.badge.bad{background:rgba(255,123,123,.14);color:var(--bad)}
+.badge.wait{background:rgba(166,176,255,.14);color:var(--accent)}
+.empty{color:var(--dim);font-size:11px;padding:4px 0}
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;max-height:150px;overflow:auto}
+.list li{display:flex;gap:8px;align-items:center;padding:5px 7px;border-radius:7px;background:var(--card);font-size:11px}
+.list a{color:var(--text);text-decoration:none;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list a:hover{color:var(--accent)}
+.list .id{color:var(--dim);font:10px monospace}
+.bar{height:6px;border-radius:3px;background:var(--raise);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+table{width:100%;border-collapse:collapse;font-size:11px}
+td{padding:5px 2px;border-bottom:1px solid #1a1c26}
+td:last-child{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.checks{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 10px;font-size:11px;align-items:center}
+.checks .k{color:var(--muted);display:flex;align-items:center;gap:7px}
+.checks .v{text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.ar{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;align-items:center;padding:4px 0;font-size:11px;color:var(--muted)}
+.ar .btn{width:100%}
+.ar b{color:var(--text)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.grid .btn{width:100%}
+.log{font:10.5px/1.5 ui-monospace,Consolas,monospace;max-height:170px;overflow:auto;background:var(--card);border-radius:8px;padding:6px 8px;white-space:pre-wrap;word-break:break-word;color:#c7c9db}
+.log.tall{max-height:160px}
+.log .warn{color:var(--warn)}.log .error{color:var(--bad)}.log .t{color:var(--dim)}.log .tag{color:var(--accent)}
+.hint{color:var(--dim);font-size:10px;margin-top:6px}
+/* inline links in help texts (were browser-default blue) */
+.view a:not(.btn){color:var(--accent);text-decoration:none;border-bottom:1px dotted rgba(166,176,255,.45)}
+.view a:not(.btn):hover{color:var(--text);border-bottom-color:var(--text)}
+code{font:11px ui-monospace,Consolas,monospace;background:var(--raise);border:1px solid var(--line);border-radius:5px;padding:0 4px;color:var(--text)}
+/* profile */
+.prof{appearance:none;max-width:150px;padding:3px 9px;border-radius:999px;background:var(--raise);border:1px solid var(--line);color:var(--accent);font:600 10px system-ui;cursor:pointer;outline:none}
+.prof option{background:var(--card);color:var(--text)}
+.gate{position:fixed;inset:10px;display:none;align-items:center;justify-content:center;background:rgba(10,11,16,.92);border-radius:14px;z-index:50}
+.gate.show{display:flex}
+.gate .box{width:320px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 12px 34px rgba(0,0,0,.55)}
+.gate h2{margin:0;font:600 14px system-ui}
+.gate p{margin:0;color:var(--muted);font-size:11px}
+.gate .row{display:flex;gap:6px}
+.gate .plist{display:flex;flex-wrap:wrap;gap:6px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--bad);color:#0A0B10;font-weight:700;padding:7px 12px;border-radius:8px;display:none;max-width:90vw;font-size:11px}
+#toast.ok{background:var(--ok)}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="hdr">
+    <span class="eyebrow">Gheloo</span>
+    <span class="title">Scanner</span>
+    <select class="prof" id="profSel" title="Subprofiel (eigen instellingen per profiel)"></select>
+    <button class="pill" id="acctLink" title="Account voor scanner.databin.uk" style="cursor:pointer">Geen account</button>
+    <span class="pill" id="acct">Niet ingelogd</span>
+    <span class="pill" title="Browser"><i class="dot" id="bdot"></i><span id="btext">Browser…</span></span>
+    <button class="quit" id="quit" title="Scanner afsluiten (stopt alles en sluit de scanner-tabs)">&times;</button>
+  </div>
+  <nav class="tabs">
+    <button class="tab active" data-view="news">Nieuws</button>
+    <button class="tab" data-view="scan">Ruilwaarde</button>
+    <button class="tab" data-view="assets">Furni &amp; badges</button>
+    <button class="tab" data-view="farm">Sterren farm</button>
+    <button class="tab" data-view="debug">Debug</button>
+  </nav>
+
+  <main>
+    <!-- ── NIEUWS ── -->
+    <section class="view active" id="view-news">
+      <div class="col">
+        <div class="sec">
+          <h3>Nieuws-watcher</h3>
+          <div class="row">
+            <button class="btn go" id="newsToggle">Start</button>
+            <button class="btn" data-act="news/check">Nu checken</button>
+            <span style="flex:1"></span>
+            <span class="status" style="margin:0">elke</span><input class="in num" type="number" min="30" data-cfg="newsIntervalSec"><span class="status" style="margin:0">sec</span>
+          </div>
+          <div class="status" id="newsStatus">—</div>
+          <div class="f" style="margin-top:6px"><div>Nieuwe artikels naar Discord</div><label class="sw"><input type="checkbox" data-cfg="discordNews"><span></span></label></div>
+        </div>
+
+        <div class="sec">
+          <h3>Catch the Pokémon</h3>
+          <div class="f"><div>Automatisch insturen<small>De herkende Pokémon (hoogste score) wordt ingestuurd</small></div><label class="sw"><input type="checkbox" data-cfg="autoSubmit"><span></span></label></div>
+          <div class="f"><div>Wachttijd na het artikel<small>Seconden na het verschijnen van het artikel. Later gevonden? Dan meteen.</small></div><input class="in num" type="number" min="0" data-cfg="submitDelaySec"></div>
+          <div class="hint" id="delayExample" style="margin:0 0 4px"></div>
+          <div class="f"><div>Melding op Discord<small>@everyone met de naam van de Pokémon</small></div><label class="sw"><input type="checkbox" data-cfg="discordPokemon"><span></span></label></div>
+          <div id="pokeList"><div class="empty">Nog geen Catch the Pokémon gezien.</div></div>
+        </div>
+      </div>
+      <div class="col">
+        <details class="sec" data-key="account" open>
+          <summary>Leet-account</summary>
+          <div class="stack">
+            <label>Naam<input class="in" id="accUser" autocomplete="off"></label>
+            <label>Wachtwoord<input class="in" id="accPass" type="password" autocomplete="new-password"></label>
+            <label>Pincode (optioneel)<input class="in" id="accPin" type="password" inputmode="numeric" autocomplete="off"></label>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn go" id="accSave">Opslaan</button>
+          </div>
+          <div class="hint">Alleen gebruikt als je uitgelogd blijkt. Blijft lokaal op deze pc.</div>
+        </details>
+
+        <details class="sec" data-key="artikels">
+          <summary>Recente artikels</summary>
+          <ul class="list" id="articleList"><li class="empty">Nog niet gecheckt.</li></ul>
+        </details>
+
+        <details class="sec" data-key="lognews">
+          <summary>Log</summary>
+          <div class="log" id="logNews"></div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ── RUILWAARDE ── -->
+    <section class="view" id="view-scan">
+      <div class="col">
+        <div class="sec">
+          <h3>Ruilwaarde-scan</h3>
+          <div class="row">
+            <button class="btn go" id="scanToggle">Start</button>
+            <button class="btn" data-act="scan/now">Nu scannen</button>
+            <button class="btn stop" data-act="scan/abort" id="scanAbort">Afbreken</button>
+            <span style="flex:1"></span>
+            <span class="status" style="margin:0">elke</span><input class="in num" type="number" min="5" data-cfg="scanIntervalMin"><span class="status" style="margin:0">min</span>
+          </div>
+          <div class="status" id="scanStatus">—</div>
+          <div id="scanProg"></div>
+        </div>
+        <div class="sec">
+          <h3>Pokémon (elke week)</h3>
+          <div class="row">
+            <button class="btn" data-act="pkscan/now">Nu scannen</button>
+            <button class="btn stop" data-act="pkscan/abort" id="pkAbort">Afbreken</button>
+            <span style="flex:1"></span>
+            <div class="f" style="margin:0"><div>Automatisch</div><label class="sw"><input type="checkbox" data-cfg="pkscanAuto"><span></span></label></div>
+          </div>
+          <div class="status" id="pkStatus">—</div>
+          <div id="pkProg"></div>
+          <div class="status">±4.100 Pokémon-meubels over 172 pagina's (±6–8 min). Loopt los van de gewone scan, nooit tegelijk ermee.</div>
+        </div>
+        <div class="sec">
+          <h3>Laatste resultaat</h3>
+          <div id="scanResults"><div class="empty">Nog geen scan gedaan.</div></div>
+        </div>
+      </div>
+      <div class="col">
+        <details class="sec" data-key="logscan" open>
+          <summary>Log</summary>
+          <div class="log" id="logScan"></div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ── FURNI & BADGES ── -->
+    <section class="view" id="view-assets">
+      <div class="col">
+        <div class="sec">
+          <h3>Nieuwe furni &amp; badges</h3>
+          <div class="row">
+            <button class="btn go" id="assetsToggle">Start</button>
+            <button class="btn" data-act="assets/now">Nu scannen</button>
+            <button class="btn stop" data-act="assets/abort" id="assetsAbort">Afbreken</button>
+            <span style="flex:1"></span>
+            <span class="status" style="margin:0">elke</span><input class="in num" type="number" min="5" data-cfg="assetsIntervalMin"><span class="status" style="margin:0">min</span>
+          </div>
+          <div class="status" id="assetsStatus">—</div>
+          <div id="assetsProg"></div>
+          <div class="status">Kijkt elke keer in leet.city's furnilijst (<code>leet_furni.json</code>) en badge-teksten,
+            downloadt alleen wat <b>nieuw</b> is en zet het op <a href="https://furnis.databin.uk/" target="_blank">furnis.databin.uk</a>.
+            De eerste run is alleen een nulmeting: wat dan al bestaat wordt overgeslagen.</div>
+        </div>
+        <div class="sec">
+          <h3>Stand</h3>
+          <div id="assetsCounts"><div class="empty">—</div></div>
+          <div id="assetsResults"></div>
+        </div>
+        <details class="sec" data-key="assetsUpload">
+          <summary>Upload naar de VM</summary>
+          <div class="stack">
+            <label>ssh.exe (Git)<input class="in" data-cfg="sshPath" autocomplete="off"></label>
+            <label>SSH-sleutel<input class="in" data-cfg="sshKey" autocomplete="off"></label>
+            <label>Server<input class="in" data-cfg="sshHost" autocomplete="off"></label>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn" data-act="assets/test-upload">Test upload</button>
+          </div>
+        </details>
+      </div>
+      <div class="col">
+        <details class="sec" data-key="logassets" open>
+          <summary>Log</summary>
+          <div class="log" id="logAssets"></div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ── STERREN FARM ── -->
+    <section class="view" id="view-farm">
+      <div class="col">
+        <div class="sec">
+          <h3>Sterren farm</h3>
+          <div class="row">
+            <button class="btn go" id="farmToggle">Start</button>
+            <span class="status" style="margin:0" id="farmStatus">—</span>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <span class="hint" style="margin:0">Verbinding</span>
+            <button class="btn" data-way="vpn">VPN</button>
+            <button class="btn" data-way="proxy">Proxy</button>
+            <span class="hint" style="margin:0" id="wayStatus"></span>
+          </div>
+          <div id="usage" style="margin-top:10px">
+            <div class="row"><b id="usageText">—</b><span style="flex:1"></span><button class="btn sm" id="usageEdit">Instellen</button></div>
+            <div id="usageBar" style="height:6px;border-radius:3px;background:var(--raise);overflow:hidden;margin-top:6px" hidden><i style="display:block;height:100%;width:0;background:var(--accent)"></i></div>
+            <div class="hint" id="usageSub"></div>
+            <div id="usageBox" hidden>
+              <div class="g2" style="margin-top:8px">
+                <label>Decodo API-sleutel<input class="in" id="usageKey" type="password" autocomplete="off" placeholder="plak je sleutel"></label>
+                <label>Gekocht (GB)<input class="in" id="usageGb" type="number" min="0.1" step="any"></label>
+                <label>Tellen vanaf<input class="in" id="usageFrom" type="date"></label>
+              </div>
+              <div class="hint">Sleutel maken: Decodo-dashboard, Account and Settings, Settings, API Keys, Create. Zet dezelfde sleutel op elke pc. Koop je GB bij, verhoog dan het aantal.</div>
+              <button class="btn go" id="usageSave" style="margin-top:8px">Opslaan</button>
+            </div>
+          </div>
+          <div class="hint">Elk account draait in een eigen Brave-venster (eigen profiel, met de Gheloo-extensie), logt zelf in,
+            gaat naar zijn AFK-kamer — of bouwt er een met AFK Room Builder — en blijft daar. Accounts starten één per één;
+            de andere scanners pauzeren zolang, daarna wordt je hoofdaccount gecontroleerd.</div>
+        </div>
+        <div class="sec">
+          <h3>Gheloo-layout</h3>
+          <div class="row">
+            <input class="in" id="layoutLink" placeholder="plak je layout-link" autocomplete="off" spellcheck="false" style="flex:1;min-width:0">
+            <button class="btn go" id="layoutSave">Gebruiken</button>
+            <button class="btn" id="layoutClear" hidden>Weghalen</button>
+          </div>
+          <div class="status" style="margin:8px 0 0" id="layoutStatus">—</div>
+          <div class="hint">Alle farm-accounts openen het hotel met deze indeling; wat erin verborgen is, start niet. De link maak je in het Gheloo-menu: potlood, Layouts, Link.
+            LTD Sniper (met verkenner), AFK Room Builder en ping starten altijd, ook als de layout ze verbergt. Accounts die al draaien laden het hotel bij de volgende controle opnieuw.</div>
+        </div>
+        <div class="sec">
+          <h3>LTD Sniper</h3>
+          <div class="row">
+            <button class="btn go" id="ltdAll">Alle accounts aan</button>
+            <span class="status" style="margin:0" id="ltdStatus">—</span>
+          </div>
+          <div class="hint">Zet de LTD Sniper in één keer aan of uit op alle farm-accounts die draaien. Elk account heeft eigen
+            instellingen (knop <b>LTD</b> bij het account). Eén account is verkenner en seint de rest in: een account met <b>Alleen verkennen</b>, anders het bovenste zonder eigen proxy. Zijn er meer pagina's met LTD's open, dan krijgt elke pagina een eigen verkenner.</div>
+          <div class="row" style="margin-top:8px"><button class="btn sm" id="scoutCode">Verkennerscode maken</button><input class="in" id="scoutCodeOut" readonly hidden style="flex:1"></div>
+          <div class="hint">Laat je eigen account verkennen, op elke pc of browser met Gheloo: plak de code daar in de LTD Sniper bij Verkenner. Werkt voor alle pc's met hetzelfde account. Een nieuwe code maakt de oude ongeldig.</div>
+        </div>
+        <div class="sec">
+          <h3>Accounts <button class="btn sm" id="farmAdd" style="margin-left:auto">+ Account</button></h3>
+          <div id="farmList"><div class="empty">Nog geen accounts.</div></div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn go" id="farmSave">Opslaan</button>
+            <button class="btn sm" id="farmProxies">Proxylijst</button>
+            <span class="hint" id="farmDirty" style="margin:0"></span>
+          </div>
+        </div>
+        <div class="sec" id="proxyBox" hidden>
+          <h3>Proxylijst</h3>
+          <div class="hint" id="poolStatus" style="margin:0 0 8px"></div>
+          <div class="row">
+            <span class="hint" style="margin:0">Deze pc kiest</span>
+            <button class="btn" data-side="boven">Van boven</button>
+            <button class="btn" data-side="onder">Van onder</button>
+          </div>
+          <div class="hint">Elk account zonder eigen proxy neemt zelf een vrije proxy en houdt die. Zet op elke pc <b>dezelfde lijst</b>: de ene pc van boven, de andere van onder. Zo gebruiken ze nooit dezelfde, zolang elke pc hoogstens zoveel accounts heeft als de halve lijst. Vlak voor het starten meet een account zijn proxy (0,5 MB, eens per dag); is die trager dan 3 Mbit/s, dan neemt het de volgende.</div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn" id="poolMake">Maak lijst van 50</button>
+            <button class="btn" id="poolCopy">Lijst kopiëren</button>
+          </div>
+          <textarea class="in" id="proxyText" rows="6" spellcheck="false" placeholder="Nieuwe lijst plakken: host:poort:naam:wachtwoord, één per regel" style="width:100%;resize:vertical;margin-top:8px;background:var(--raise);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px monospace"></textarea>
+          <button class="btn go" id="proxyApply">Lijst opslaan</button>
+        </div>
+        <details class="sec" data-key="proxyTabs" id="tabsSec" open>
+          <summary>Lege proxy-browsers</summary>
+          <div class="row">
+            <button class="btn go" id="tabsOpen">Nieuw venster</button>
+            <label class="hint" style="margin:0;display:flex;gap:5px;align-items:center"><input type="checkbox" id="tabsGheloo"> met Gheloo</label>
+          </div>
+          <div id="tabsList" style="margin-top:8px"></div>
+          <div class="hint">Een leeg Brave-venster met een eigen IP uit je proxylijst, nooit dat van een farm-account. Met het knopje naast de adresbalk zet je de proxy aan of uit en kies je een ander IP of land. Elk nummer onthoudt zijn logins en zijn IP, tot je op Wissen klikt. Sluit je de scanner, dan gaan deze vensters ook dicht.</div>
+        </details>
+        <details class="sec" data-key="farmRotate" open>
+          <summary>Kamers wisselen</summary>
+          <div class="f"><div>Van kamer naar kamer<small>In groepjes naar de drukste open kamers, in plaats van altijd in de eigen AFK-kamer</small></div><label class="sw"><input type="checkbox" data-cfg="farmRotate"><span></span></label></div>
+          <div class="f"><div>Minuten per kamer<small>Ongeveer, elke keer net iets anders (3 tot 60)</small></div><input class="in num" type="number" min="3" max="60" data-cfg="farmRotateMin"></div>
+          <div class="f"><div>Accounts per kamer<small>Zoveel accounts staan hoogstens samen</small></div><input class="in num" type="number" min="1" max="10" data-cfg="farmPerRoom"></div>
+          <div class="g2"><label>Kamers overslaan (kamer-id's)<input class="in" data-cfg="farmRotateSkip" placeholder="5065577, 5066005" autocomplete="off"></label></div>
+          <div class="hint">Meubels en mensen worden niet geladen: je ziet dus alleen het hotel-overzicht, dat spaart data en rekenkracht. Vliegt een account uit een kamer, dan gaat het naar een andere en blijft het 6 uur uit die kamer weg. Verandering geldt vanaf de volgende controle.</div>
+        </details>
+        <details class="sec" data-key="farmSettings">
+          <summary>Instellingen</summary>
+          <div class="stack">
+            <label>Rechten in nieuwe AFK-kamers voor (user id)<input class="in" id="farmRights" placeholder="leeg = niemand" autocomplete="off"></label>
+            <label>Map van de Gheloo-extensie<input class="in" id="farmExt" placeholder="leeg = automatisch zoeken" autocomplete="off"></label>
+          </div>
+          <div class="hint" id="farmExtStatus"></div>
+          <div class="f" style="margin-top:6px"><div>Surfshark VPN<small>Elk account via de VPN in een eigen land; gecontroleerd vóór het inloggen</small></div><label class="sw"><input type="checkbox" data-cfg="farmVpn"><span></span></label></div>
+          <div class="stack">
+            <label>Landen (voorkeur, eerst dichtbij — elk account krijgt een ander land)<input class="in" id="farmVpnCountries" placeholder="NL,BE,DE,FR,…" autocomplete="off"></label>
+            <label>Toegestane landen voor eigen proxy's (leeg = alle)<input class="in" id="farmProxyCountries" placeholder="NL,BE" autocomplete="off"></label>
+            <label>Map van de Surfshark-extensie<input class="in" id="farmVpnPath" placeholder="leeg = automatisch uit je Brave" autocomplete="off"></label>
+          </div>
+          <div class="hint" id="farmVpnStatus"></div>
+          <div class="hint">Je Surfshark-login wordt automatisch uit je eigen Brave gekopieerd (geen code nodig).
+            Elk account krijgt een eigen land, op volgorde van de lijst (1e NL, 2e BE, 3e DE, …); een land dat al in gebruik is wordt overgeslagen. Virtuele Surfshark-locaties worden vermeden.</div>
+          <div class="f"><div>Controle elke<small>Seconden tussen controles van alle accounts</small></div><input class="in num" type="number" min="20" data-cfg="farmCheckSec"></div>
+          <div class="f"><div>Tegelijk opstarten<small>Zoveel accounts loggen tegelijk in. 0 = automatisch: naar CPU-kernen, CPU-belasting en vrij geheugen</small></div><input class="in num" type="number" min="0" max="10" data-cfg="farmParallel"></div>
+        </details>
+      </div>
+      <div class="col">
+        <details class="sec" data-key="logfarm" open>
+          <summary>Log</summary>
+          <div class="log" id="logFarm"></div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ── DEBUG ── -->
+    <section class="view" id="view-debug">
+      <div class="col">
+        <div class="sec">
+          <h3>Is alles in orde? <button class="btn sm" id="dbgRefresh" style="margin-left:auto">Vernieuwen</button></h3>
+          <div class="checks" id="checks"><div class="empty">Laden…</div></div>
+        </div>
+        <div class="sec">
+          <h3>Brave &amp; login</h3>
+          <div class="ar"><button class="btn" id="fixBrave">Koppel Brave</button><span>Zorgt dat de scanner je Brave kan gebruiken: start Brave met de koppeling, of verbindt opnieuw.</span></div>
+          <div class="ar"><button class="btn" data-act="login/test">Test login</button><span>Kijkt of je ingelogd bent op leet.city en logt anders in met je account.</span></div>
+        </div>
+        <div class="sec" id="remoteSec">
+          <h3>Op afstand bedienen</h3>
+          <div id="remoteOut">
+            <div class="status" style="margin:0 0 6px">Koppel dit profiel (<b class="remoteSub"></b>) als subprofiel aan je account. Op scanner.databin.uk log je in met dat account en bedien je al je subprofielen.</div>
+            <div class="f"><div>Accountnaam</div><input class="in" id="remoteMain" maxlength="32" style="width:130px"></div>
+            <div class="f"><div>Wachtwoord<small>Minstens 6 tekens.</small></div><input class="in" id="remotePass" type="password" style="width:130px"></div>
+            <div class="f" id="remotePass2Row" style="display:none"><div>Herhaal wachtwoord</div><input class="in" id="remotePass2" type="password" style="width:130px"></div>
+            <div class="ar"><button class="btn sm" id="remoteLogin">Inloggen</button><button class="btn sm" id="remoteRegister">Nieuw account</button></div>
+          </div>
+          <div id="remoteIn" style="display:none">
+            <div class="ar"><span>Account <b id="remoteMainName"></b> · subprofiel <b class="remoteSub"></b></span><button class="btn sm" id="remoteLogout" style="margin-left:auto">Ontkoppelen</button></div>
+            <div class="f"><div>Bedienen via scanner.databin.uk<small>Farm-accounts van al je subprofielen krijgen dan ook elk een eigen VPN-land.</small></div><label class="sw"><input type="checkbox" data-cfg="remoteEnabled"><span></span></label></div>
+            <div class="status" id="remoteStatus" style="margin:0">Uit.</div>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="sec">
+          <h3>Testen</h3>
+          <div class="ar"><button class="btn" data-act="pokemon/test-latest">Test Pokémon</button><span>Herkent de laatste Catch the Pokémon en vult het formulier in, maar verstuurt <b>niet</b>.</span></div>
+          <div class="ar"><button class="btn" id="runLatest">Laatste Catch insturen</button><span>Stuurt de laatste Catch the Pokémon <b>echt</b> in (met je wachttijd) en meldt het op Discord.</span></div>
+          <div class="ar"><button class="btn" data-act="debug/test-discord">Discord-test</button><span>Stuurt een testbericht naar je Discord-kanaal.</span></div>
+          <div class="ar"><button class="btn" data-act="news/check">Nieuws checken</button><span>Kijkt meteen of er nieuwe artikels zijn.</span></div>
+        </div>
+        <div class="sec">
+          <h3>Openen</h3>
+          <div class="grid">
+            <button class="btn sm" data-act="debug/open" data-arg="leet">Leet.city</button>
+            <button class="btn sm" data-act="debug/open" data-arg="catch">Laatste Catch-artikel</button>
+            <button class="btn sm" data-act="debug/open" data-arg="pokemon">Pokémon-site</button>
+            <button class="btn sm" data-act="debug/open" data-arg="ruilwaarde">Ruilwaarde</button>
+            <button class="btn sm" data-act="debug/open" data-arg="folder">Scanner-map</button>
+            <button class="btn sm" data-act="debug/open" data-arg="guilog">Logbestand</button>
+          </div>
+        </div>
+        <details class="sec" data-key="advanced">
+          <summary>Geavanceerd</summary>
+          <div class="ar"><button class="btn sm" id="forgetOld">Oude nieuws artikels vergeten</button><span>Bij de volgende check wordt het laatste Catch the Pokémon-artikel (en alles erna) opnieuw behandeld: Discord-melding en insturen.</span></div>
+          <div class="ar"><button class="btn sm" data-act="debug/reload-tab">Scanner-tab herladen</button><span>Ververst het tabblad dat de scanner in Brave gebruikt.</span></div>
+        </details>
+        <details class="sec" data-key="logall">
+          <summary>Volledige log</summary>
+          <div class="log tall" id="logAll"></div>
+        </details>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="gate" id="gate">
+  <div class="box">
+    <span class="eyebrow">Subprofiel</span>
+    <h2 id="gateTitle">Subprofiel aanmaken</h2>
+    <p id="gateText">Geef een naam. Je instellingen (login, nieuws, farm-accounts…) worden in dit profiel opgeslagen.</p>
+    <div class="row"><input class="in" id="gateName" maxlength="32" placeholder="bv. main pc of mini pc" autocomplete="off"><button class="btn go" id="gateCreate">Aanmaken</button></div>
+    <div id="gatePick" style="display:none"><p style="margin-bottom:6px">Of kies een bestaand profiel:</p><div class="plist" id="gateList"></div></div>
+    <button class="btn" id="gateCancel" style="display:none;align-self:flex-end">Annuleren</button>
+  </div>
+</div>
+<div class="gate" id="ltdGate">
+  <div class="box" style="width:380px">
+    <span class="eyebrow">LTD Sniper</span>
+    <h2 id="ltdTitle">Account</h2>
+    <div class="f"><div>Meedoen<small>Snipet mee als de sniper voor alle accounts aan staat</small></div><label class="sw"><input type="checkbox" id="ltdEnabled"><span></span></label></div>
+    <label class="stack" style="color:var(--dim);font-size:10px">Prioriteiten — één per regel: nummer + trefwoorden (lager nummer eerst, zelfde nummer tegelijk)
+      <textarea class="in" id="ltdPrios" placeholder="1 draak&#10;2 ijsmachine&#10;2 panda, pinguïn"></textarea></label>
+    <div class="f"><div>Rest ook kopen<small>Nieuwe LTD's waar geen trefwoord bij past, als laatste</small></div><label class="sw"><input type="checkbox" id="ltdRest"><span></span></label></div>
+    <div class="f"><div>Eerst 1 van elk<small>Eerst van elk item één (tegelijk), dan de prioriteiten</small></div><label class="sw"><input type="checkbox" id="ltdSet"><span></span></label></div>
+    <div class="f"><div>Categorie<small>Welke LTD's dit account koopt</small></div><select class="in" id="ltdCat" style="width:150px;background:var(--raise);color:var(--text)">
+      <option value="|">Alles door elkaar</option><option value="Zeldzaams|1">Alleen Standaard</option><option value="VIP|1">Alleen VIP</option><option value="Zeldzaams|">Eerst Standaard</option><option value="VIP|">Eerst VIP</option></select></div>
+    <div class="f"><div>Voorkoop om<small>Elke dag vanaf dit uur al kopen vóór de melding. Leeg = uit</small></div><input class="in" type="time" id="ltdPreAt" style="width:90px"></div>
+    <div class="f"><div>Voorkoop duurt<small>Minuten (1 tot 120)</small></div><input class="in num" type="number" min="1" max="120" id="ltdPreMin"></div>
+    <div class="f"><div>Alleen verkennen<small>Zoekt LTD's voor de andere accounts en koopt zelf niets</small></div><label class="sw"><input type="checkbox" id="ltdKijkt"><span></span></label></div>
+    <div class="ltdlog" id="ltdLog"></div>
+    <div class="row"><button class="btn go" id="ltdSave">Opslaan</button><button class="btn" id="ltdCopy" title="Deze instellingen (zonder Meedoen en Alleen verkennen) naar alle accounts">Naar alle accounts</button><button class="btn" id="ltdCancel" style="margin-left:auto">Sluiten</button></div>
+  </div>
+</div>
+<div class="gate" id="acctGate">
+  <div class="box">
+    <span class="eyebrow">Account</span>
+    <h2>Koppel <span class="remoteSub"></span> aan je account</h2>
+    <p>Met je account log je in op scanner.databin.uk en bedien je al je subprofielen (main pc, mini pc…) op één plek. Op elke PC hetzelfde account gebruiken.</p>
+    <input class="in" id="agMain" maxlength="32" placeholder="accountnaam, bv. kenjy" autocomplete="off">
+    <input class="in" id="agPass" type="password" placeholder="wachtwoord (min. 6 tekens)">
+    <input class="in" id="agPass2" type="password" placeholder="herhaal wachtwoord (alleen bij nieuw account)">
+    <div class="row"><button class="btn go" id="agRegister">Nieuw account</button><button class="btn" id="agLogin">Inloggen</button><button class="btn" id="agSkip" style="margin-left:auto">Later</button></div>
+  </div>
+</div>
+<div id="toast"></div>
+<div class="closed" id="closed"><b>Scanner afgesloten</b><span>Alles is gestopt. Je kunt dit venster sluiten.</span></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let S = null;
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const time = (t) => t ? new Date(t).toLocaleTimeString('nl-BE') : '—';
+const LOG_SETS = { '#logNews': ['news', 'pokemon', 'submit', 'login', 'browser'], '#logScan': ['scan', 'browser'], '#logAssets': ['assets', 'browser'], '#logFarm': ['farm', 'login'], '#logAll': null };
+
+function toast(msg, ok) { const t = $('#toast'); t.textContent = msg; t.className = ok ? 'ok' : ''; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (t.style.display = 'none'), ok ? 2500 : 6000); }
+async function act(path, body, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const r = await fetch('api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(j.error || 'Mislukt'); return null; }
+    return j.data ?? true; // success is never null, so callers can test "!== null"
+  } catch (e) { toast('GUI-server niet bereikbaar'); return null; }
+  finally { if (btn) btn.disabled = false; }
+}
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+
+// tabs (remembered)
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x.dataset.view === name));
+  document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + name));
+  store.set('tab', name);
+  if (name === 'debug') refreshChecks();
+}
+document.querySelectorAll('.tab').forEach((b) => b.onclick = () => showTab(b.dataset.view));
+// collapsible sections (remembered)
+document.querySelectorAll('details[data-key]').forEach((d) => {
+  const v = store.get('open:' + d.dataset.key); if (v !== null) d.open = v === '1';
+  d.addEventListener('toggle', () => store.set('open:' + d.dataset.key, d.open ? '1' : '0'));
+});
+
+// buttons
+document.querySelectorAll('[data-act]').forEach((b) => b.onclick = async () => {
+  const data = await act(b.dataset.act, b.dataset.arg ? { target: b.dataset.arg } : null, b);
+  if (b.dataset.act.startsWith('debug/')) refreshChecks();
+  if (data !== null && /test-discord|reload-tab|clear|reset|test-upload/.test(b.dataset.act)) toast('Gedaan', true);
+});
+$('#newsToggle').onclick = (e) => act(S && S.news.running ? 'news/stop' : 'news/start', null, e.target);
+$('#scanToggle').onclick = (e) => act(S && S.scan.running ? 'scan/stop' : 'scan/start', null, e.target);
+$('#assetsToggle').onclick = (e) => act(S && S.assets.running ? 'assets/stop' : 'assets/start', null, e.target);
+$('#fixBrave').onclick = async (e) => {
+  const r = await act('debug/fix-brave', null, e.target);
+  if (r === 'restart-needed') {
+    if (confirm('Brave draait al, maar zonder koppeling. Brave afsluiten en opnieuw starten met koppeling? Je tabbladen komen meestal terug.')) await act('debug/restart-brave', null, e.target);
+  } else if (r) toast(r === 'gestart' ? 'Brave gestart en gekoppeld' : 'Gekoppeld', true);
+  refreshChecks();
+};
+$('#runLatest').onclick = (e) => {
+  if (confirm('De laatste Catch the Pokémon echt insturen (na je wachttijd) en op Discord melden?')) act('pokemon/run-latest', null, e.target);
+};
+$('#forgetOld').onclick = async (e) => {
+  if (!confirm('Oude artikels vergeten? Bij de volgende check wordt het laatste Catch the Pokémon-artikel opnieuw behandeld: melding op Discord en insturen (na je wachttijd' + ').')) return;
+  if (await act('debug/forget-old', null, e.target) !== null) toast('Vergeten — wordt bij de volgende check opnieuw behandeld', true);
+  refreshChecks();
+};
+$('#dbgRefresh').onclick = () => refreshChecks();
+let quitting = false;
+$('#quit').onclick = async () => {
+  if (!confirm('Scanner afsluiten? De watcher en scan stoppen en de scanner-tabs in Brave gaan dicht.')) return;
+  quitting = true;
+  await act('app/quit');
+  $('#closed').style.display = 'flex';
+  setTimeout(() => window.close(), 300);
+};
+
+// settings: save on change
+let cfgTimer;
+document.querySelectorAll('[data-cfg]').forEach((el) => {
+  el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
+    clearTimeout(cfgTimer);
+    cfgTimer = setTimeout(() => act('config', { [el.dataset.cfg]: el.type === 'checkbox' ? el.checked : el.value }), el.type === 'checkbox' ? 0 : 600);
+  });
+});
+$('#remoteLogin').onclick = async (e) => {
+  $('#remotePass2Row').style.display = 'none';
+  if (await act('remote/login', { main: $('#remoteMain').value, password: $('#remotePass').value }, e.target) !== null) { $('#remotePass').value = ''; toast('Ingelogd', true); }
+};
+$('#remoteRegister').onclick = async (e) => {
+  // first click shows "Herhaal wachtwoord", second click creates the account
+  if ($('#remotePass2Row').style.display === 'none') { $('#remotePass2Row').style.display = ''; $('#remotePass2').focus(); return; }
+  if ($('#remotePass').value !== $('#remotePass2').value) return toast('Wachtwoorden zijn niet hetzelfde');
+  if (await act('remote/register', { main: $('#remoteMain').value, password: $('#remotePass').value }, e.target) !== null) {
+    $('#remotePass').value = $('#remotePass2').value = ''; $('#remotePass2Row').style.display = 'none'; toast('Account gemaakt', true);
+  }
+};
+// Account gate: right after making a sub profile, and from the header pill.
+let acctWanted = false;
+function renderAcctGate() {
+  const linked = !!(S.config.remoteMain && S.config.remotePassword);
+  if (linked) acctWanted = false;
+  $('#acctGate').classList.toggle('show', acctWanted && !!S.profile && !$('#gate').classList.contains('show'));
+  $('#acctLink').textContent = linked ? S.config.remoteMain + ' / ' + S.profile : 'Geen account';
+  $('#acctLink').style.color = linked ? (S.remote && S.remote.connected ? 'var(--ok)' : 'var(--muted)') : 'var(--warn)';
+}
+$('#acctLink').onclick = () => {
+  if (S.config.remoteMain && S.config.remotePassword) { showTab('debug'); $('#remoteSec').scrollIntoView({ block: 'center' }); return; }
+  acctWanted = true; renderAcctGate(); $('#agMain').focus();
+};
+$('#agSkip').onclick = () => { acctWanted = false; renderAcctGate(); };
+$('#agLogin').onclick = async (e) => {
+  if (await act('remote/login', { main: $('#agMain').value, password: $('#agPass').value }, e.target) !== null) { $('#agPass').value = $('#agPass2').value = ''; toast('Ingelogd — dit subprofiel is gekoppeld', true); }
+};
+$('#agRegister').onclick = async (e) => {
+  if (!$('#agPass2').value) { $('#agPass2').focus(); return toast('Herhaal je wachtwoord'); }
+  if ($('#agPass').value !== $('#agPass2').value) return toast('Wachtwoorden zijn niet hetzelfde');
+  if (await act('remote/register', { main: $('#agMain').value, password: $('#agPass').value }, e.target) !== null) { $('#agPass').value = $('#agPass2').value = ''; toast('Account gemaakt — dit subprofiel is gekoppeld', true); }
+};
+$('#remoteLogout').onclick = async (e) => { if (confirm('Dit profiel loskoppelen van je account?')) await act('remote/logout', null, e.target); };
+$('#accSave').onclick = async (e) => { if (await act('config', { username: $('#accUser').value, password: $('#accPass').value, pin: $('#accPin').value }, e.target) !== null) toast('Opgeslagen', true); };
+
+// debug checks
+async function refreshChecks() {
+  const d = await act('debug/status');
+  if (!d) return;
+  const row = (ok, k, v) => '<div class="k"><i class="dot' + (ok ? ' on' : '') + '"></i>' + k + '</div><div class="v">' + esc(v) + '</div>';
+  $('#checks').innerHTML =
+      row(d.brave, 'Brave staat open', d.brave === null ? 'onbekend' : d.brave ? 'ja' : 'nee — klik Koppel Brave')
+    + row(!!d.port, 'Brave is koppelbaar', d.port ? 'ja' : d.brave ? 'nee — klik Koppel Brave' : 'nee')
+    + row(d.connected, 'Scanner gebruikt Brave', d.connected ? 'ja' : 'nee')
+    + row(!!d.user, 'Ingelogd op leet.city', d.user || 'nee — klik Test login')
+    + row(d.discord, 'Discord-meldingen', d.discord ? 'ingesteld' : 'niet ingesteld (.env)')
+    + row(d.pokemonSite >= 200 && d.pokemonSite < 400, 'Pokémon-herkenning', d.pokemonSite >= 200 && d.pokemonSite < 400 ? 'bereikbaar' : 'onbereikbaar')
+    + row(true, 'Ingestuurde artikels', String(d.submitted));
+}
+
+function statusBadge(st) {
+  const cls = /ingestuurd|test ok/.test(st) ? 'ok' : /wachten|voorbereiden|herkennen|insturen|testen/.test(st) ? 'wait' : /mislukt|geweigerd/.test(st) ? 'bad' : 'warn';
+  return '<span class="badge ' + cls + '">' + esc(st) + '</span>';
+}
+const left = (t) => { if (!t) return '—'; const s = Math.max(0, Math.round((t - Date.now()) / 1000)); return s >= 3600 ? Math.floor(s / 3600) + 'u ' + Math.floor(s % 3600 / 60) + 'm' : s >= 60 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : s + 's'; };
+
+// ── Sterren farm ─────────────────────────────────────────────────────────────────────────
+// The account list is edited as a local draft; state updates only refresh it while you're not
+// editing (farmDirty), so typing is never overwritten. Statuses always update in place.
+let farmDraft = [], farmDirty = false, farmLastJson = '';
+const farmShowPw = new Set();   // row indexes whose password/pin is shown
+function farmMarkDirty() { farmDirty = true; $('#farmDirty').textContent = 'Niet opgeslagen wijzigingen'; }
+function farmStatusBadge(st) {
+  const cls = st === 'afk' ? 'ok' : st === 'fout' ? 'bad' : st === 'uit' ? '' : 'wait';
+  return '<span class="badge ' + cls + '">' + esc(st) + '</span>';
+}
+function renderFarmList() {
+  if (!farmDraft.length) { $('#farmList').innerHTML = '<div class="empty">Nog geen accounts. Klik "+ Account".</div>'; return; }
+  $('#farmList').innerHTML = '<div class="farm-head"><span>aan</span><span>naam</span><span>wachtwoord</span><span>pin</span><span>kamer-id</span><span></span><span></span></div>'
+    + farmDraft.map((a, i) => '<div class="farm-row' + (a.enabled === false ? ' off' : '') + '">'
+      + '<label class="sw" title="Account aan/uit — gegevens blijven bewaard"><input type="checkbox" data-fi="' + i + '" data-ff="enabled"' + (a.enabled !== false ? ' checked' : '') + '><span></span></label>'
+      + '<input class="in" data-fi="' + i + '" data-ff="username" value="' + esc(a.username) + '" placeholder="naam" autocomplete="off">'
+      + '<span class="pw"><input class="in" type="' + (farmShowPw.has(i) ? 'text' : 'password') + '" data-fi="' + i + '" data-ff="password" value="' + esc(a.password) + '" placeholder="wachtwoord" autocomplete="new-password">'
+      + '<button class="eye" data-feye="' + i + '" title="Wachtwoord en pin tonen/verbergen">' + (farmShowPw.has(i) ? '🙈' : '👁') + '</button></span>'
+      + '<input class="in" type="' + (farmShowPw.has(i) ? 'text' : 'password') + '" data-fi="' + i + '" data-ff="pin" value="' + esc(a.pin) + '" placeholder="pin" autocomplete="off">'
+      + '<input class="in" data-fi="' + i + '" data-ff="roomId" value="' + esc(a.roomId) + '" placeholder="auto" autocomplete="off" title="Leeg = bij de eerste start wordt een AFK-kamer gebouwd en onthouden">'
+      + '<span class="mv"><button class="mvb" data-fup="' + i + '" title="Omhoog"' + (i === 0 ? ' disabled' : '') + '>▲</button><button class="mvb" data-fdown="' + i + '" title="Omlaag"' + (i === farmDraft.length - 1 ? ' disabled' : '') + '>▼</button></span>'
+      + '<button class="rm" data-frm="' + i + '" title="Account verwijderen">&times;</button>'
+      + '<input class="in proxy" data-fi="' + i + '" data-ff="proxy" value="' + esc(a.proxy || '') + '" placeholder="' + (a.poolNr ? 'proxy ' + a.poolNr + ' uit de lijst' + (a.poolMbit === null || a.poolMbit === undefined ? '' : ' · ' + String(a.poolMbit).replace('.', ',') + ' Mbit/s') : 'eigen proxy — host:poort:naam:wachtwoord (leeg = uit de lijst)') + '" autocomplete="off" spellcheck="false">'
+      + '<div class="farm-meta" data-fstat="' + esc(String(a.username).toLowerCase()) + '"></div>'
+      + '</div>').join('');
+  renderFarmStatuses();
+}
+function ltdBadge(c) {
+  const l = c.ltd;
+  if (!S.config.farmLtdOn || c.enabled === false) return '';
+  if (!l) return c.status === 'afk' ? ' <span class="badge">LTD …</span>' : '';
+  if (l.missing) return ' <span class="badge bad" title="De LTD Sniper-extensie is niet geladen in dit venster">LTD ontbreekt</span>';
+  if (!l.on) return ' <span class="badge">LTD uit</span>';
+  if (l.rol === 'verkenner') return ' <span class="badge ok" title="Zoekt voor alle accounts naar LTD\'s">LTD verkenner' + (l.baseline ? ' · ' + l.pages + ' pag.' : ' · start…') + '</span>';
+  if (l.wacht && l.deel) return ' <span class="badge ok" title="Kijkt alleen naar deze LTD-pagina en seint de rest in">LTD verkenner pagina ' + esc(l.deel) + '</span>';
+  if (l.wacht) return ' <span class="badge ok" title="Koopt zodra de verkenner iets ziet, zoekt zelf niet">LTD wacht op verkenner · ' + l.pages + ' pag.</span>';
+  return ' <span class="badge ok" title="' + esc((l.log && l.log[0] && l.log[0].msg) || '') + '">LTD aan' + (l.running ? (l.baseline ? ' · ' + l.pages + ' pag.' : ' · start…') : ' · wacht') + '</span>';
+}
+function renderFarmStatuses() {
+  if (!S) return;
+  const byUser = new Map((S.farm.clients || []).map((c) => [String(c.username).toLowerCase(), c]));
+  document.querySelectorAll('[data-fstat]').forEach((el) => {
+    const c = byUser.get(el.dataset.fstat);
+    if (!c) { el.innerHTML = '<span class="hint" style="margin:0">nog niet opgeslagen</span>'; return; }
+    el.innerHTML = farmStatusBadge(c.enabled === false ? 'uit' : c.status)
+      + (typeof c.stars === 'number' ? ' <span class="stars" title="' + (c.starsLive ? 'live uit de client' : 'laatst bekende stand') + '">⭐ ' + c.stars.toLocaleString('nl-BE')
+        + (c.starsGained ? ' <span style="color:var(--ok)">(+' + c.starsGained + ' sinds start)</span>' : '') + '</span>' : '')
+      + (c.detail ? ' <span>' + esc(c.detail) + '</span>' : '')
+      + (typeof c.proxyMb === 'number' ? ' <span title="Verkeer dat via de proxy ging sinds de start">· ' + c.proxyMb.toFixed(1) + ' MB</span>' : '')
+      + (c.since ? ' <span>· sinds ' + new Date(c.since).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' }) + '</span>' : '')
+      + (c.enabled !== false ? ' <span style="flex:1"></span>'
+        + (c.status === 'uit' || c.status === 'fout' ? '<button class="btn sm" data-fstart="' + esc(c.username) + '">Start</button>' : '')
+        + (c.status !== 'uit' ? '<button class="btn sm" data-fstop="' + esc(c.username) + '">Stop</button>' : '')
+        + '<button class="btn sm" data-fvpn="' + esc(c.username) + '" title="Toont het Surfshark-venster van dit account">VPN</button>'
+        + '<button class="btn sm" data-fltd="' + esc(c.username) + '" title="LTD Sniper-instellingen van dit account">LTD</button>' : '')
+      + ltdBadge(c);
+  });
+}
+$('#farmList').addEventListener('input', (e) => {
+  const el = e.target.closest('[data-fi]'); if (!el || el.type === 'checkbox') return;
+  farmDraft[+el.dataset.fi][el.dataset.ff] = el.value; farmMarkDirty();
+});
+$('#farmList').addEventListener('change', async (e) => {
+  const el = e.target.closest('[data-fi][data-ff="enabled"]'); if (!el) return;
+  const a = farmDraft[+el.dataset.fi]; a.enabled = el.checked;
+  el.closest('.farm-row').classList.toggle('off', !el.checked);
+  const saved = S && (S.config.farmAccounts || []).some((x) => String(x.username).toLowerCase() === String(a.username).toLowerCase());
+  if (saved) await act('farm/toggle', { username: a.username, enabled: a.enabled }); else farmMarkDirty();
+});
+$('#farmList').addEventListener('click', async (e) => {
+  const eye = e.target.closest('[data-feye]');
+  if (eye) {
+    const i = +eye.dataset.feye, a = farmDraft[i];
+    if (farmShowPw.has(i)) { farmShowPw.delete(i); renderFarmList(); return; }
+    // Saved values come from the scanner itself (the GUI only ever received dots).
+    const masked = (v) => /^[\u2022]+$/.test(v || '');
+    if (masked(a.password) || masked(a.pin)) {
+      const r = await act('farm/reveal', { username: a.username }, eye);
+      if (r) { if (masked(a.password)) a.password = r.password; if (masked(a.pin)) a.pin = r.pin; if (/\u2022/.test(a.proxy || '')) a.proxy = r.proxy; }
+    }
+    farmShowPw.add(i); renderFarmList(); return;
+  }
+  const up = e.target.closest('[data-fup]'), down = e.target.closest('[data-fdown]');
+  if (up || down) {
+    const i = +(up ? up.dataset.fup : down.dataset.fdown), j = up ? i - 1 : i + 1;
+    if (j < 0 || j >= farmDraft.length) return;
+    [farmDraft[i], farmDraft[j]] = [farmDraft[j], farmDraft[i]];
+    farmMarkDirty(); renderFarmList();
+    $('#farmDirty').textContent = 'Volgorde gewijzigd — klik Opslaan (de volgorde bepaalt ook wie eerst start en welk land)';
+    return;
+  }
+  const rm = e.target.closest('[data-frm]');
+  if (rm) { const a = farmDraft[+rm.dataset.frm]; if (!a.username || confirm('Account ' + a.username + ' verwijderen uit de lijst?')) { farmDraft.splice(+rm.dataset.frm, 1); farmMarkDirty(); renderFarmList(); } return; }
+  const st = e.target.closest('[data-fstart]'); if (st) return act('farm/start-one', { username: st.dataset.fstart }, st);
+  const sp = e.target.closest('[data-fstop]'); if (sp) return act('farm/stop-one', { username: sp.dataset.fstop }, sp);
+  const vp = e.target.closest('[data-fvpn]'); if (vp) return act('farm/vpn-setup', { username: vp.dataset.fvpn }, vp);
+  const lt = e.target.closest('[data-fltd]'); if (lt) return openLtd(lt.dataset.fltd);
+});
+// LTD Sniper editor (one account)
+let ltdUser = null, ltdShown = {};
+function ltdAcc() { return ((S && S.config.farmAccounts) || []).find((a) => String(a.username).toLowerCase() === String(ltdUser).toLowerCase()); }
+function openLtd(username) {
+  ltdUser = username;
+  const a = ltdAcc(); if (!a) return;
+  const l = a.ltd || {};
+  $('#ltdTitle').textContent = a.username;
+  $('#ltdEnabled').checked = l.enabled !== false;
+  $('#ltdRest').checked = !!l.buyRest; $('#ltdSet').checked = !!l.setFirst;
+  $('#ltdPrios').value = (l.priorities || []).map((p) => p.level + ' ' + p.kw).join('\n');
+  // Not set in the scanner yet: show what the account's own sniper has now
+  const c = ((S && S.farm.clients) || []).find((x) => x.username === a.username);
+  const x = Object.assign({ first: '', only: true, kijkt: false, preAt: '', preMin: 10 }, c && c.ltd && c.ltd.extra, l);
+  $('#ltdCat').value = x.first + '|' + (x.first && x.only ? '1' : '');
+  $('#ltdPreAt').value = x.preAt ? x.preAt.padStart(5, '0') : ''; $('#ltdPreMin').value = x.preMin; $('#ltdKijkt').checked = !!x.kijkt;
+  ltdShown = ltdExtra();
+  $('#ltdGate').classList.add('show'); renderLtdLog();
+}
+function ltdExtra() {
+  const [first, only] = $('#ltdCat').value.split('|');
+  return { first, only: !first || !!only, kijkt: $('#ltdKijkt').checked, preAt: $('#ltdPreAt').value, preMin: Number($('#ltdPreMin').value) || 10 };
+}
+function renderLtdLog() {
+  if (!ltdUser || !$('#ltdGate').classList.contains('show')) return;
+  const c = ((S && S.farm.clients) || []).find((x) => String(x.username).toLowerCase() === String(ltdUser).toLowerCase());
+  const log = (c && c.ltd && c.ltd.log) || [];
+  const html = log.length ? log.map((l) => '<div class="' + esc(l.cls) + '">' + esc(l.t) + ' ' + esc(l.msg) + '</div>').join('')
+    : '<div>' + (c && c.status === 'afk' ? (S.config.farmLtdOn ? 'Nog geen meldingen.' : 'Sniper staat uit voor alle accounts.') : 'Account draait niet — instellingen worden toegepast zodra het AFK is.') + '</div>';
+  if ($('#ltdLog').innerHTML !== html) $('#ltdLog').innerHTML = html;
+}
+function ltdForm() {
+  const prios = $('#ltdPrios').value.split('\n').map((r) => r.trim()).filter(Boolean).map((r) => {
+    const m = r.match(/^(\d+)\s*[:.)-]?\s*(.+)$/);
+    return m ? { level: Number(m[1]), kw: m[2].trim() } : { level: 1, kw: r };
+  });
+  // Only what you changed here: the rest stays as it is in the account's own window
+  const now = ltdExtra(), changed = Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== ltdShown[k]));
+  return { ...changed, enabled: $('#ltdEnabled').checked, buyRest: $('#ltdRest').checked, setFirst: $('#ltdSet').checked, priorities: prios };
+}
+$('#ltdSave').onclick = async (e) => { if (await act('farm/ltd-save', { username: ltdUser, ltd: ltdForm() }, e.target) !== null) toast('Opgeslagen', true); };
+$('#ltdCopy').onclick = async (e) => {
+  if (!confirm('Deze instellingen (prioriteiten, …) naar ALLE farm-accounts kopiëren? Meedoen en Alleen verkennen blijven per account.')) return;
+  if (await act('farm/ltd-save', { username: ltdUser, ltd: ltdForm() }, e.target) === null) return;
+  if (await act('farm/ltd-copy', { username: ltdUser }, e.target) !== null) toast('Naar alle accounts gekopieerd', true);
+};
+$('#ltdCancel').onclick = () => { $('#ltdGate').classList.remove('show'); ltdUser = null; };
+$('#ltdAll').onclick = async (e) => {
+  const on = !S.config.farmLtdOn;
+  await act('farm/ltd-all', { on }, e.target);
+};
+$('#farmAdd').onclick = () => { farmDraft.push({ username: '', password: '', pin: '', roomId: '', enabled: true }); farmMarkDirty(); renderFarmList(); };
+$('#farmSave').onclick = async (e) => {
+  const r = await act('farm/save', { accounts: farmDraft, rightsId: $('#farmRights').value, extensionPath: $('#farmExt').value, surfsharkPath: $('#farmVpnPath').value, vpnCountries: $('#farmVpnCountries').value, proxyCountries: $('#farmProxyCountries').value }, e.target);
+  if (r !== null) { farmDirty = false; $('#farmDirty').textContent = ''; toast('Opgeslagen', true); }
+};
+$('#layoutSave').onclick = async (e) => {
+  const link = $('#layoutLink').value.trim();
+  if (!link) return toast('Plak eerst een layout-link');
+  if (await act('farm/layout', { link }, e.target) !== null) { $('#layoutLink').value = ''; toast('Layout opgeslagen', true); }
+};
+$('#layoutClear').onclick = (e) => act('farm/layout', { link: '' }, e.target);
+$('#scoutCode').onclick = async (e) => {
+  const r = await act('farm/scout-code', null, e.target);
+  if (!r) return;
+  const o = $('#scoutCodeOut'); o.hidden = false; o.value = r.code; o.select();
+  try { await navigator.clipboard.writeText(r.code); toast('Code gekopieerd', true); } catch (_) {}
+};
+document.querySelectorAll('[data-way]').forEach((b) => { b.onclick = () => act('farm/way', { way: b.dataset.way }, b); });
+$('#usageEdit').onclick = () => {
+  const b = $('#usageBox'); b.hidden = !b.hidden;
+  if (!b.hidden) { $('#usageKey').value = S.config.farmDecodoKey || ''; $('#usageGb').value = S.config.farmGbBought; $('#usageFrom').value = S.config.farmGbFrom; }
+};
+$('#usageSave').onclick = async (e) => {
+  if (await act('farm/usage-save', { key: $('#usageKey').value, gb: $('#usageGb').value, from: $('#usageFrom').value }, e.target) !== null) { $('#usageBox').hidden = true; toast('Opgeslagen', true); }
+};
+function renderUsage() {
+  const u = S.farm.usage; if (!u) return;
+  const f = (b) => b >= 1e9 ? (b / 1e9).toFixed(2).replace('.', ',') + ' GB' : Math.round(b / 1e6) + ' MB', max = S.config.farmGbBought * 1e9;
+  const live = typeof u.all === 'number', part = live ? u.all / max : 0;
+  $('#usageText').textContent = live ? f(u.all) + ' van ' + f(max) + ' gebruikt' : 'Proxyverbruik deze pc: ' + f(u.here);
+  $('#usageBar').hidden = !live;
+  const bar = $('#usageBar').firstElementChild; bar.style.width = Math.min(100, part * 100) + '%'; bar.style.background = part >= 0.9 ? 'var(--bad)' : 'var(--accent)';
+  $('#usageSub').textContent = (u.error ? u.error + '. ' : '') + (live ? "Alle pc's samen, volgens Decodo om " + time(u.at) + '. Nog ' + f(Math.max(0, max - u.all)) + ' over. Deze pc: ' + f(u.here) + ' sinds ' + new Date(u.hereSince).toLocaleDateString('nl-BE') + '.'
+    : "Geteld sinds " + new Date(u.hereSince).toLocaleDateString('nl-BE') + ". Voor het totaal van alle pc's: klik Instellen en vul je Decodo API-sleutel in.");
+}
+// Blank proxy windows: only on this PC, not on the site
+$('#tabsSec').hidden = !['127.0.0.1', 'localhost'].includes(location.hostname);
+$('#tabsGheloo').checked = store.get('tabsGheloo') === '1';
+$('#tabsGheloo').onchange = (e) => store.set('tabsGheloo', e.target.checked ? '1' : '0');
+$('#tabsOpen').onclick = (e) => act('tabs/open', { gheloo: $('#tabsGheloo').checked }, e.target);
+$('#tabsList').onclick = (e) => {
+  const b = e.target.closest('[data-t]'); if (!b) return;
+  const nr = Number(b.dataset.nr), t = (S.tabs || []).find((x) => x.nr === nr), what = b.dataset.t;
+  if (what === 'open') return act('tabs/open', { nr, gheloo: $('#tabsGheloo').checked }, b);
+  if (what === 'clear' && !confirm('Venster ' + nr + ' wissen? Logins, cookies en geschiedenis van dit venster gaan weg.')) return;
+  if (what === 'toggle') {
+    if (t.on && t.leet && !confirm('Leet is open in dit venster en ziet dan je eigen IP. Toch uitzetten?')) return;
+    return act('tabs/toggle', { nr, on: !t.on }, b);
+  }
+  act('tabs/' + what, { nr }, b);
+};
+let tabsLast = '';
+function renderTabs() {
+  const list = S.tabs || [], j = JSON.stringify(list);
+  if (j === tabsLast) return;
+  tabsLast = j;
+  $('#tabsList').innerHTML = list.map((t) => {
+    const btn = (what, txt, off) => '<button class="btn sm" data-t="' + what + '" data-nr="' + t.nr + '"' + (off || t.busy ? ' disabled' : '') + '>' + txt + '</button>';
+    const info = !t.open ? 'dicht' : t.busy ? t.busy + '…' : t.error ? t.error : t.on ? (t.land + ' ' + t.ip).trim() + ' · ' + t.mb.toLocaleString('nl-BE') + ' MB' : 'proxy uit: je eigen IP';
+    return '<div class="f"><span style="min-width:0"><b>Venster ' + t.nr + '</b><small' + (t.open && !t.busy && (t.error || !t.on) ? ' style="color:var(--bad)"' : '') + '>' + esc(info) + '</small></span><span class="row" style="flex:none">'
+      + (t.open ? btn('new-ip', 'Ander IP', !t.on) + btn('toggle', t.on ? 'Proxy uit' : 'Proxy aan') + btn('close', 'Sluiten') : btn('open', 'Openen') + btn('clear', 'Wissen')) + '</span></div>';
+  }).join('');
+}
+$('#farmProxies').onclick = () => { $('#proxyBox').hidden = !$('#proxyBox').hidden; };
+$('#proxyApply').onclick = async (e) => {
+  const text = $('#proxyText').value.trim();
+  if (!text) { toast('Plak eerst een lijst'); return; }
+  if (await act('farm/pool-save', { text }, e.target) !== null) { $('#proxyText').value = ''; toast('Proxylijst opgeslagen', true); }
+};
+$('#poolMake').onclick = async (e) => { if (await act('farm/pool-make', null, e.target) !== null) toast('Proxylijst gemaakt', true); };
+$('#poolCopy').onclick = async (e) => {
+  const r = await act('farm/pool-reveal', null, e.target);
+  if (!r) return;
+  try { await navigator.clipboard.writeText(r.text); toast('Lijst gekopieerd, plak hem op je andere pc', true); } catch (_) { $('#proxyText').value = r.text; $('#proxyText').select(); }
+};
+document.querySelectorAll('[data-side]').forEach((b) => { b.onclick = () => act('farm/pool-save', { side: b.dataset.side }, b); });
+$('#farmToggle').onclick = (e) => act(S && S.farm.running ? 'farm/stop' : 'farm/start', null, e.target);
+
+// Profile: no profile yet -> the gate stays open until one is made (or picked).
+let gateWanted = false;
+function renderProfile() {
+  const sel = $('#profSel');
+  const opts = S.profiles.map((p) => '<option value="' + esc(p) + '"' + (p === S.profile ? ' selected' : '') + '>' + esc(p) + '</option>').join('')
+    + (S.profile ? '' : '<option value="" selected>geen profiel</option>') + '<option value="__new">+ nieuw subprofiel…</option>'
+    + (S.profile ? '<option value="__rename">✎ naam wijzigen…</option>' : '');
+  if (sel.dataset.opts !== opts && document.activeElement !== sel) { sel.innerHTML = opts; sel.dataset.opts = opts; }
+  const show = !S.profile || gateWanted;
+  $('#gate').classList.toggle('show', show);
+  if (!show) return;
+  $('#gateTitle').textContent = S.profile ? 'Nieuw subprofiel' : (S.profiles.length ? 'Kies of maak een subprofiel' : 'Subprofiel aanmaken');
+  $('#gateText').textContent = (S.legacyConfig
+    ? 'Geef deze PC een naam, bv. main pc of mini pc. Je huidige instellingen worden in dit eerste profiel gezet.'
+    : 'Geef deze PC een naam, bv. main pc of mini pc. Je instellingen (login, nieuws, farm-accounts…) worden in dit profiel opgeslagen.')
+    + ' Daarna koppel je het aan je account.';
+  const others = S.profiles.filter((p) => p !== S.profile);
+  $('#gatePick').style.display = !S.profile && others.length ? '' : 'none';
+  const list = others.map((p) => '<button class="btn" data-prof="' + esc(p) + '">' + esc(p) + '</button>').join('');
+  if ($('#gateList').innerHTML !== list) $('#gateList').innerHTML = list;
+  $('#gateCancel').style.display = S.profile ? '' : 'none';
+}
+$('#profSel').addEventListener('change', async (e) => {
+  const v = e.target.value;
+  if (v === '__new') { gateWanted = true; e.target.dataset.opts = ''; renderProfile(); $('#gateName').focus(); return; }
+  if (v === '__rename') {
+    const n = prompt('Nieuwe naam voor subprofiel "' + S.profile + '":', S.profile);
+    if (n && n.trim() && n.trim() !== S.profile && await act('profile/rename', { name: n.trim() }) !== null) toast('Hernoemd naar "' + n.trim() + '"', true);
+    e.target.dataset.opts = ''; render(); return;
+  }
+  if (v && v !== S.profile) await act('profile/select', { name: v });
+  e.target.dataset.opts = ''; render();
+});
+async function createProfile() {
+  const name = $('#gateName').value.trim();
+  if (!name) { $('#gateName').focus(); return; }
+  if (await act('profile/create', { name }, $('#gateCreate')) !== null) { gateWanted = false; acctWanted = true; $('#gateName').value = ''; toast('Subprofiel "' + name + '" actief', true); }
+}
+$('#gateCreate').onclick = createProfile;
+$('#gateName').addEventListener('keydown', (e) => { if (e.key === 'Enter') createProfile(); });
+$('#gateCancel').onclick = () => { gateWanted = false; $('#profSel').dataset.opts = ''; render(); };
+$('#gateList').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-prof]');
+  if (b) await act('profile/select', { name: b.dataset.prof }, b);
+});
+
+function render() {
+  if (!S) return;
+  renderProfile();
+  const c = S.config;
+  $('#bdot').classList.toggle('on', S.browser.connected);
+  $('#btext').textContent = S.browser.connected ? (S.browser.mode === 'attach' ? 'Brave' : 'Eigen profiel') : 'Niet verbonden';
+  $('#btext').parentElement.title = S.browser.error || '';
+  $('#acct').textContent = S.account.username ? S.account.username : 'Niet ingelogd';
+
+  document.querySelectorAll('[data-cfg]').forEach((el) => {
+    if (document.activeElement === el) return;
+    if (el.type === 'checkbox') el.checked = !!c[el.dataset.cfg]; else el.value = c[el.dataset.cfg];
+  });
+  if (document.activeElement !== $('#accUser')) $('#accUser').value = c.username || '';
+  if (document.activeElement !== $('#accPass')) $('#accPass').value = c.password || '';
+  if (document.activeElement !== $('#accPin')) $('#accPin').value = c.pin || '';
+  const rs = S.remote || {};
+  const linked = !!(c.remoteMain && c.remotePassword);
+  renderAcctGate();
+  document.querySelectorAll('.remoteSub').forEach((el) => (el.textContent = S.profile || '—'));
+  $('#remoteOut').style.display = linked ? 'none' : '';
+  $('#remoteIn').style.display = linked ? '' : 'none';
+  $('#remoteMainName').textContent = c.remoteMain || '';
+  $('#remoteStatus').textContent = !c.remoteEnabled ? 'Uit.' : rs.connected ? 'Verbonden — bedienbaar op scanner.databin.uk.' : rs.error ? 'Niet verbonden: ' + rs.error : 'Verbinden…';
+
+  $('#newsToggle').textContent = S.news.running ? 'Stop' : 'Start';
+  $('#newsToggle').className = 'btn ' + (S.news.running ? 'stop' : 'go');
+  $('#articleList').innerHTML = S.news.articles.length ? S.news.articles.map((a) =>
+    '<li><span class="id">#' + a.id + '</span><a href="' + esc(a.url) + '" target="_blank">' + esc(a.title) + '</a>' + (a.catch ? '<span class="badge wait">Pokémon</span>' : '') + '</li>').join('') : '<li class="empty">Nog niet gecheckt.</li>';
+
+  $('#pokeList').innerHTML = S.pokemon.length ? S.pokemon.map((p) => {
+    const m = p.match;
+    return '<div class="poke">'
+      + (p.silhouette ? '<img src="silhouette/' + p.articleId + '" alt="silhouet">' : '<img alt="">')
+      + (m ? '<img src="' + esc(m.artwork) + '" alt="' + esc(m.answer) + '">' : '<img alt="">')
+      + '<div style="min-width:0"><div class="mt"><a href="' + esc(p.url) + '" target="_blank">' + esc(p.title) + '</a></div>'
+      + '<div class="nm">' + (m ? esc(m.answer) : '?') + '</div>'
+      + '<div class="mt">' + (m ? m.pct + '% zeker' + (m.name !== m.answer ? ' · ' + esc(m.name) : '') : '') + '</div>'
+      + '<div class="dt">' + statusBadge(p.status) + (p.submittedAt ? ' <span class="sent">ingestuurd om ' + new Date(p.submittedAt).toLocaleTimeString('nl-BE') + (new Date(p.submittedAt).toDateString() !== new Date().toDateString() ? ' op ' + new Date(p.submittedAt).toLocaleDateString('nl-BE') : '') + '</span>' : '') + ' <span class="cd" data-at="' + (p.submitAt || '') + '">' + esc(p.detail || '') + '</span></div>'
+      + (m ? '<div class="row" style="margin-top:6px">'
+        + (p.status === 'wachten' ? '<button class="btn sm" data-cancel="' + p.articleId + '">Annuleer</button>' : '')
+        + (!/ingestuurd|insturen/.test(p.status) ? '<button class="btn sm" data-submit="' + p.articleId + '">Stuur nu in</button>' : '')
+        + '</div>' : '')
+      + '</div></div>';
+  }).join('') : '<div class="empty">Nog geen Catch the Pokémon gezien.</div>';
+  document.querySelectorAll('[data-submit]').forEach((b) => b.onclick = () => act('pokemon/submit-now', { articleId: +b.dataset.submit }, b));
+  document.querySelectorAll('[data-cancel]').forEach((b) => b.onclick = () => act('pokemon/cancel', { articleId: +b.dataset.cancel }, b));
+
+  $('#scanToggle').textContent = S.scan.running ? 'Stop' : 'Start';
+  $('#scanToggle').className = 'btn ' + (S.scan.running ? 'stop' : 'go');
+  $('#scanAbort').disabled = !S.scan.busy;
+  const pr = S.scan.progress;
+  $('#scanProg').innerHTML = pr ? '<div class="status">' + esc(pr.label) + ' · pagina ' + pr.page + '/' + pr.totalPages + ' · ' + pr.items + ' items</div><div class="bar"><i style="width:' + Math.round(pr.page / pr.totalPages * 100) + '%"></i></div>' : '';
+  // farm
+  // Rebuild the editable list only when the accounts themselves changed — rebuilding it on every
+  // status push (several per second while other scans run) made this tab stutter.
+  const farmJson = JSON.stringify(S.config.farmAccounts || []);
+  if (!farmDirty && farmJson !== farmLastJson) { farmLastJson = farmJson; farmDraft = (S.config.farmAccounts || []).map((a) => Object.assign({}, a)); renderFarmList(); }
+  else renderFarmStatuses();
+  renderUsage();
+  const way = S.config.farmWay === 'vpn' ? 'vpn' : 'proxy', own = (S.config.farmAccounts || []).filter((a) => a.proxy || a.poolNr).length, all = (S.config.farmAccounts || []).length;
+  document.querySelectorAll('[data-way]').forEach((b) => b.classList.toggle('go', b.dataset.way === way));
+  $('#wayStatus').textContent = way === 'vpn' ? (S.config.farmVpn ? 'Alle accounts via Surfshark' + (own ? ', proxy\'s blijven bewaard' : '') : 'Let op: Surfshark VPN staat uit bij Instellingen')
+    : own + ' van ' + all + ' accounts hebben een proxy' + (own < all ? ', de rest ' + (S.config.farmVpn ? 'via Surfshark' : 'zonder VPN') : '');
+  renderTabs();
+  const pool = S.config.farmProxyPool || 0, inUse = (S.config.farmAccounts || []).filter((a) => a.poolNr).length;
+  $('#poolStatus').textContent = pool ? pool + " proxy's in de lijst, " + inUse + ' gekozen op deze pc' : 'Nog geen lijst.';
+  document.querySelectorAll('[data-side]').forEach((b) => b.classList.toggle('go', b.dataset.side === S.config.farmPoolSide));
+  if (document.activeElement !== $('#farmRights')) $('#farmRights').value = S.config.farmRightsId || '';
+  if (document.activeElement !== $('#farmExt')) $('#farmExt').value = S.config.farmExtensionPath || '';
+  if (document.activeElement !== $('#farmVpnCountries')) $('#farmVpnCountries').value = S.config.farmVpnCountries || '';
+  if (document.activeElement !== $('#farmProxyCountries')) $('#farmProxyCountries').value = S.config.farmProxyCountries || '';
+  if (document.activeElement !== $('#farmVpnPath')) $('#farmVpnPath').value = S.config.farmSurfsharkPath || '';
+  $('#farmVpnStatus').innerHTML = S.farm.vpnPath ? 'Surfshark gevonden: <code>' + esc(S.farm.vpnPath) + '</code>' : '<span style="color:var(--bad)">Surfshark-extensie niet gevonden in je Brave — vul de map in.</span>';
+  $('#farmExtStatus').innerHTML = S.farm.extPath ? 'Extensie gevonden: <code>' + esc(S.farm.extPath) + '</code>' : '<span style="color:var(--bad)">Gheloo-extensie niet gevonden — vul de map in (de map met manifest.json).</span>';
+  $('#farmToggle').textContent = S.farm.running ? 'Stop' : 'Start';
+  $('#farmToggle').className = 'btn ' + (S.farm.running ? 'stop' : 'go');
+  $('#assetsToggle').textContent = S.assets.running ? 'Stop' : 'Start';
+  $('#assetsToggle').className = 'btn ' + (S.assets.running ? 'stop' : 'go');
+  $('#assetsAbort').disabled = !S.assets.busy;
+  const ap = S.assets.progress;
+  $('#assetsProg').innerHTML = ap ? '<div class="status">' + (ap.phase === 'furni' ? 'Furni' : 'Badges') + ' · ' + ap.done + '/' + ap.total
+    + ' · furni ' + ap.furniNew + ' nieuw, badges ' + ap.badgesNew + ' nieuw' + (ap.furniErrors + ap.badgesErrors ? ' · ' + (ap.furniErrors + ap.badgesErrors) + ' fouten' : '') + '</div>'
+    + '<div class="bar"><i style="width:' + (ap.total ? Math.round(ap.done / ap.total * 100) : 100) + '%"></i></div>' : '';
+  const ac = S.assets.counts || { furni: {}, badges: {} };
+  const crow = (lbl, o) => '<tr><td>' + lbl + '</td><td>' + (o.ok || 0) + ' geüpload · ' + (o.skip || 0) + ' overgeslagen · ' + (o.missing || 0) + ' niet gevonden</td></tr>';
+  $('#assetsCounts').innerHTML = '<table>' + crow('Furni', ac.furni) + crow('Badges', ac.badges) + '</table>';
+  const ar = S.assets.results;
+  $('#assetsResults').innerHTML = ar ? '<div class="status">Laatste run: ' + ar.furniNew + ' furni + ' + ar.badgesNew + ' badges nieuw'
+    + (ar.furniMissing + ar.badgesMissing ? ', ' + (ar.furniMissing + ar.badgesMissing) + ' niet gevonden' : '') + (ar.furniErrors + ar.badgesErrors ? ', ' + (ar.furniErrors + ar.badgesErrors) + ' fouten' : '') + '</div>' : '';
+  const pk = S.pkscan || {};
+  $('#pkAbort').disabled = !pk.busy;
+  const pp = pk.progress;
+  $('#pkProg').innerHTML = pp ? '<div class="status">pagina ' + pp.page + '/' + pp.totalPages + ' · ' + pp.items + ' items</div><div class="bar"><i style="width:' + Math.round(pp.page / pp.totalPages * 100) + '%"></i></div>' : '';
+  const r = S.scan.results;
+  $('#scanResults').innerHTML = r ? '<table>' + Object.entries(r).map(([k, v]) => '<tr><td>' + esc(k) + '</td><td>' + esc(typeof v === 'number' ? v + ' items' : v) + '</td></tr>').join('') + '</table>' : '<div class="empty">Nog geen scan gedaan.</div>';
+  tick();
+}
+
+function tick() {
+  if (!S) return;
+  if (S.farm) {
+    const on = (S.farm.clients || []).filter((c) => c.enabled !== false);
+    const afk = on.filter((c) => c.status === 'afk').length;
+    const accs = (S.config.farmAccounts || []).filter((a) => a.enabled !== false && (!a.ltd || a.ltd.enabled !== false));
+    const live = (S.farm.clients || []).filter((c) => c.ltd && c.ltd.on);
+    $('#ltdAll').textContent = S.config.farmLtdOn ? 'Alle accounts uit' : 'Alle accounts aan';
+    $('#ltdAll').className = 'btn ' + (S.config.farmLtdOn ? 'stop' : 'go');
+    $('#ltdStatus').innerHTML = !S.config.farmLtdOn ? 'uit' : '<b>aan</b> · ' + live.length + ' van ' + accs.length + ' accounts snipen';
+    renderLtdLog();
+    const lay = S.config.farmLayout;
+    $('#layoutStatus').innerHTML = lay ? '<b>' + esc(lay.name) + '</b> · ' + lay.hidden + ' onderdelen uit' : 'Geen vaste layout: elk venster houdt zijn eigen indeling';
+    $('#layoutClear').hidden = !lay;
+    $('#farmStatus').innerHTML = (S.farm.busy ? '<b>bezig…</b>' : S.farm.running ? '<b>actief</b>' : 'gestopt')
+      + ' · ' + afk + ' van ' + on.length + ' AFK'
+      + (typeof S.farm.totalStars === 'number' ? ' · <b>⭐ ' + S.farm.totalStars.toLocaleString('nl-BE') + '</b> sterren totaal' : '')
+      + (S.farm.running && S.farm.nextCheck ? ' · controle over ' + left(S.farm.nextCheck) : '')
+      + (S.farm.poolNote ? ' · ' + esc(S.farm.poolNote) : '');
+  }
+  const d = Number(S.config.submitDelaySec) || 0, hm = (ms) => new Date(ms).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
+  const ex = new Date(); ex.setHours(14, 55, 0, 0);
+  $('#delayExample').textContent = 'Voorbeeld: artikel om 14:55 → insturen om ' + hm(ex.getTime() + d * 1000) + (d ? '' : ' (meteen)') + '.';
+  const off = S.net && !S.net.online ? '<span style="color:var(--bad);font-weight:600">' + (S.net.reason === 'browser' ? 'geen Brave-verbinding' : 'offline') + ' sinds ' + time(S.net.since) + '</span> · ' : '';
+  $('#newsStatus').innerHTML = off + (S.news.running ? '<b>actief</b> · volgende over ' + left(S.news.nextCheck) : 'gestopt')
+    + ' · laatste check ' + time(S.news.lastCheck) + (S.news.lastSeenId ? ' · laatst gezien #' + S.news.lastSeenId : '');
+  $('#scanStatus').innerHTML = (S.scan.busy ? '<b>bezig…</b>' : S.scan.running ? '<b>actief</b> · volgende over ' + left(S.scan.nextRun) : 'gestopt')
+    + ' · laatste scan ' + (S.scan.lastRun ? new Date(S.scan.lastRun).toLocaleString('nl-BE') : '—');
+  $('#assetsStatus').innerHTML = (S.assets.busy ? '<b>bezig…</b>' : S.assets.running ? '<b>actief</b> · volgende over ' + left(S.assets.nextRun) : 'gestopt')
+    + ' · laatste run ' + (S.assets.lastRun || S.config.assetsLastRun ? new Date(S.assets.lastRun || S.config.assetsLastRun).toLocaleString('nl-BE') : '—');
+  const pk = S.pkscan || {};
+  const dueAt = (pk.lastRun || 0) + 7 * 24 * 3600000;
+  const days = (ms) => { const d = Math.floor(ms / 86400000), h = Math.floor(ms % 86400000 / 3600000); return d ? d + 'd ' + h + 'u' : left(Date.now() + ms); };
+  $('#pkStatus').innerHTML = (pk.busy ? '<b>bezig…</b>' : !S.config.pkscanAuto ? 'automatisch uit' : !pk.lastRun ? '<b>nog nooit gedaan</b> — start binnen 30 min (of klik Nu scannen)' : Date.now() >= dueAt ? '<b>staat klaar</b> — start binnen 30 min' : 'volgende over ' + days(dueAt - Date.now()))
+    + ' · laatste ' + (pk.lastRun ? new Date(pk.lastRun).toLocaleString('nl-BE') : '—');
+  document.querySelectorAll('.cd[data-at]').forEach((el) => { const at = +el.dataset.at; if (at) el.textContent = 'insturen om ' + new Date(at).toLocaleTimeString('nl-BE') + ' (nog ' + left(at) + ')'; });
+}
+setInterval(tick, 1000);
+
+function addLog(l) {
+  const html = '<div class="' + l.level + '"><span class="t">' + time(l.t) + '</span> <span class="tag">[' + esc(l.tag) + ']</span> ' + esc(l.text) + '</div>';
+  for (const [id, tags] of Object.entries(LOG_SETS)) {
+    if (tags && !tags.includes(l.tag)) continue;
+    const box = $(id), stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 20;
+    box.insertAdjacentHTML('beforeend', html);
+    while (box.childElementCount > 300) box.firstElementChild.remove();
+    if (stick) box.scrollTop = box.scrollHeight;
+  }
+}
+
+const es = new EventSource('events');
+es.addEventListener('state', (e) => { S = JSON.parse(e.data); render(); });
+es.addEventListener('logs', (e) => { Object.keys(LOG_SETS).forEach((id) => ($(id).innerHTML = '')); JSON.parse(e.data).forEach(addLog); });
+es.addEventListener('log', (e) => addLog(JSON.parse(e.data)));
+es.onerror = () => {
+  $('#btext').textContent = 'GUI-server gestopt'; $('#bdot').classList.remove('on');
+  if (quitting) { es.close(); $('#closed').style.display = 'flex'; }
+};
+
+showTab(store.get('tab') || 'news');
+</script>
+</body>
+</html>
