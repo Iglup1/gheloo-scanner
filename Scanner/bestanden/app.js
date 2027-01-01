@@ -278,9 +278,15 @@ const HERE = fileURLToPath(new URL('.', import.meta.url));
 function run(cmd, args) {
   return new Promise((res) => execFile(cmd, args, { windowsHide: true, timeout: 10000 }, (err, stdout) => res(err ? '' : String(stdout))));
 }
+// The main processes of your own Brave. Farm windows and blank proxy windows are Braves too, but have a profile
+// folder of their own: they never count, and must never be closed here (they were, 2027-01-01).
+async function ownBravePids() {
+  const out = await run('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"name='brave.exe'\" | Where-Object { $_.CommandLine -and $_.CommandLine -notmatch '--type=' -and ($_.CommandLine -notmatch '--user-data-dir=' -or $_.CommandLine -match 'Brave-Browser\\\\User Data') } | ForEach-Object { $_.ProcessId }"]);
+  return out.split(/\s+/).map(Number).filter(Boolean);
+}
 async function braveRunning() {
   if (process.platform !== 'win32') return null;
-  return /brave.exe/i.test(await run('tasklist', ['/FI', 'IMAGENAME eq brave.exe', '/NH']));
+  return (await ownBravePids()).length > 0;
 }
 async function debugPortOpen() {
   try { const r = await fetch(L.CDP_URL + '/json/version', { signal: AbortSignal.timeout(2000) }); return r.ok ? (await r.json()).Browser || 'open' : null; }
@@ -317,7 +323,7 @@ function openPath(p, withNotepad) {
   spawn(withNotepad ? 'notepad' : 'explorer', [p], { detached: true, stdio: 'ignore' }).unref();
 }
 async function restartBraveWithDebug() {
-  if (process.platform === 'win32') await run('taskkill', ['/IM', 'brave.exe', '/F']);
+  if (process.platform === 'win32') for (const pid of await ownBravePids()) await run('taskkill', ['/PID', String(pid), '/T', '/F']);
   await L.sleep(2000);
   startBraveWithDebug();
 }
